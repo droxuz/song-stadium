@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { createSkylineRenderer, type SkylineVariant } from "@/lib/pixel-skyline";
+import { createSkylineRenderer } from "@/lib/pixel-skyline";
 import "./pixel-skyline.css";
 
 const FPS = 24; // stepped frame rate keeps the motion feeling "16-bit"
 
 export function PixelSkyline({
-    variant = "auto",
     seed = 416,
     className = "",
-    label = "Pixel art Toronto skyline with the CN Tower and Rogers Centre over Lake Ontario",
+    label = "Pixel art Toronto skyline at sunset with the CN Tower and Rogers Centre over Lake Ontario",
 }: {
-    /** "auto" uses the night scene between 7pm and 6am local time. */
-    variant?: SkylineVariant | "auto";
     /** Change to get a different procedurally generated skyline. */
     seed?: number;
     className?: string;
@@ -27,9 +24,7 @@ export function PixelSkyline({
         const canvas = canvasRef.current;
         if (!wrap || !canvas) return;
 
-        const hour = new Date().getHours();
-        const resolved: SkylineVariant = variant === "auto" ? (hour >= 19 || hour < 6 ? "night" : "sunset") : variant;
-        const renderer = createSkylineRenderer(canvas, { variant: resolved, seed });
+        const renderer = createSkylineRenderer(canvas, { seed });
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
         let raf = 0;
@@ -78,7 +73,7 @@ export function PixelSkyline({
             intersection.disconnect();
             reduceMotion.removeEventListener("change", startLoop);
         };
-    }, [variant, seed]);
+    }, [seed]);
 
     return (
         <div ref={wrapRef} className={`pixel-skyline ${className}`}>

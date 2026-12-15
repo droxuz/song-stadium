@@ -10,16 +10,12 @@
  * sun glitter, and an island ferry.
  */
 
-export type SkylineVariant = "sunset" | "night";
-
 type RGB = [number, number, number];
 
 interface Palette {
   sky: string[]; // top -> horizon
-  body: "sun" | "moon";
   bodyCore: string;
   bodyRing: string;
-  rays: boolean;
   starCount: number;
   starTop: number; // fraction of sky height stars may appear in
   star: [string, string];
@@ -35,7 +31,6 @@ interface Palette {
   domeSign: string;
   towerShaft: string;
   towerEdge: string;
-  towerLine: string | null; // vertical illuminated line on the shaft
   podRing: [string, string]; // dim, bright
   antennaTop: string;
   cloud: [string, string, string]; // lit, body, shadow
@@ -52,89 +47,43 @@ interface Palette {
   bird: string;
 }
 
-const PALETTES: Record<SkylineVariant, Palette> = {
-  sunset: {
-    sky: [
-      "#1d1b4f", "#28245f", "#352b70", "#45327f", "#583a8c", "#6c4095",
-      "#83479b", "#9c4f9c", "#b6579a", "#cd6194", "#e06e8b", "#ee8082",
-      "#f6967b", "#fbae74", "#fdc874", "#fee08e",
-    ],
-    body: "sun",
-    bodyCore: "#fff4c2",
-    bodyRing: "#ffd98a",
-    rays: true,
-    starCount: 22,
-    starTop: 0.18,
-    star: ["#c9b8ff", "#8f7fd6"],
-    far: "#6a4592",
-    mid: "#3d2b66",
-    near: "#241a42",
-    rimMid: "#7e559f",
-    rimNear: "#3e2c62",
-    windows: ["#ffd98a", "#ffbd6b", "#ff9c72", "#ffe9b0"],
-    windowChance: 0.3,
-    dome: ["#3a47a8", "#5f72dc", "#a8b8ff"],
-    domeBase: "#2c2150",
-    domeSign: "#ff9f6b",
-    towerShaft: "#2d2150",
-    towerEdge: "#8d5ea6",
-    towerLine: null,
-    podRing: ["#a8324f", "#ff6b86"],
-    antennaTop: "#ff3b5c",
-    cloud: ["#ffc0a0", "#d0709a", "#8a4c96"],
-    cloudAlpha: 1,
-    waterBase: "#2a2058",
-    waterTint: "#1a1442",
-    tintMin: 0.3,
-    tintMax: 0.62,
-    sparkle: ["#fff0b8", "#f7a08c"],
-    shoreLight: "#ffcf7a",
-    ferryLight: "#ffe08a",
-    ferryBody: "#e8d8f0",
-    ferryHull: "#1c1436",
-    bird: "#2a1d48",
-  },
-  night: {
-    sky: [
-      "#060a22", "#08102c", "#0b1536", "#0e1b42", "#11214e", "#14285a",
-      "#183066", "#1d3872", "#23417d", "#2b4b87", "#355590", "#425f97",
-      "#536a9c", "#6874a0",
-    ],
-    body: "moon",
-    bodyCore: "#f4f1de",
-    bodyRing: "#b9bfd8",
-    rays: false,
-    starCount: 140,
-    starTop: 0.62,
-    star: ["#ffffff", "#8fa2e0"],
-    far: "#1d2a5c",
-    mid: "#131c44",
-    near: "#0a1030",
-    rimMid: "#25356e",
-    rimNear: "#141d48",
-    windows: ["#ffe29a", "#ffc66e", "#ffb35c", "#a9dcff", "#ffffff"],
-    windowChance: 0.52,
-    dome: ["#2639b8", "#4a6bff", "#a8c0ff"],
-    domeBase: "#1a1f4c",
-    domeSign: "#ff6b9a",
-    towerShaft: "#1b2048",
-    towerEdge: "#ff4f8b",
-    towerLine: "#ff8fbd",
-    podRing: ["#b0305f", "#ffd0e0"],
-    antennaTop: "#ff2f5e",
-    cloud: ["#3c4c8a", "#2a376c", "#1d2754"],
-    cloudAlpha: 0.75,
-    waterBase: "#0b1236",
-    waterTint: "#030720",
-    tintMin: 0.28,
-    tintMax: 0.62,
-    sparkle: ["#e8ecff", "#ff8fc4"],
-    shoreLight: "#ffd37a",
-    ferryLight: "#ffe08a",
-    ferryBody: "#c8d0ee",
-    ferryHull: "#070b22",
-    bird: "#0a1030",
-  },
+const PALETTE: Palette = {
+  sky: [
+    "#1d1b4f", "#28245f", "#352b70", "#45327f", "#583a8c", "#6c4095",
+    "#83479b", "#9c4f9c", "#b6579a", "#cd6194", "#e06e8b", "#ee8082",
+    "#f6967b", "#fbae74", "#fdc874", "#fee08e",
+  ],
+  bodyCore: "#fff4c2",
+  bodyRing: "#ffd98a",
+  starCount: 22,
+  starTop: 0.18,
+  star: ["#c9b8ff", "#8f7fd6"],
+  far: "#6a4592",
+  mid: "#3d2b66",
+  near: "#241a42",
+  rimMid: "#7e559f",
+  rimNear: "#3e2c62",
+  windows: ["#ffd98a", "#ffbd6b", "#ff9c72", "#ffe9b0"],
+  windowChance: 0.3,
+  dome: ["#3a47a8", "#5f72dc", "#a8b8ff"],
+  domeBase: "#2c2150",
+  domeSign: "#ff9f6b",
+  towerShaft: "#2d2150",
+  towerEdge: "#8d5ea6",
+  podRing: ["#a8324f", "#ff6b86"],
+  antennaTop: "#ff3b5c",
+  cloud: ["#ffc0a0", "#d0709a", "#8a4c96"],
+  cloudAlpha: 1,
+  waterBase: "#2a2058",
+  waterTint: "#1a1442",
+  tintMin: 0.3,
+  tintMax: 0.62,
+  sparkle: ["#fff0b8", "#f7a08c"],
+  shoreLight: "#ffcf7a",
+  ferryLight: "#ffe08a",
+  ferryBody: "#e8d8f0",
+  ferryHull: "#1c1436",
+  bird: "#2a1d48",
 };
 
 /** Scene height in art pixels. Width is derived from the container aspect ratio. */
@@ -202,8 +151,8 @@ interface World {
 // World generation
 // ---------------------------------------------------------------------------
 
-function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
-  const pal = PALETTES[variant];
+function buildWorld(W: number, seed: number): World {
+  const pal = PALETTE;
   const rng = mulberry32(seed);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
 
@@ -212,10 +161,7 @@ function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
   const domeR = 22;
   const downtownStart = towerX + 8;
   const downtownEnd = Math.min(W - 10, towerX + Math.max(110, Math.round(W * 0.32)));
-  const body =
-    pal.body === "sun"
-      ? { x: Math.max(30, Math.round(towerX - W * 0.27)), y: HZ - 44, r: 13 }
-      : { x: Math.max(24, Math.round(W * 0.16)), y: 30, r: 7 };
+  const body = { x: Math.max(30, Math.round(towerX - W * 0.27)), y: HZ - 44, r: 13 };
 
   const skyline = makeCanvas(W, HZ);
   const g = skyline.getContext("2d")!;
@@ -232,7 +178,7 @@ function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
 
   const heightFor = (layer: Layer, x: number): number => {
     // Dip the skyline under the setting sun so it peeks through
-    const sunGap = pal.body === "sun" ? Math.max(0, 1 - Math.abs(x - body.x) / 24) : 0;
+    const sunGap = Math.max(0, 1 - Math.abs(x - body.x) / 24);
     if (sunGap > 0 && layer !== "near") return Math.round(heightFor2(layer, x) * (1 - sunGap * 0.55));
     return heightFor2(layer, x);
   };
@@ -288,14 +234,7 @@ function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
     }
 
     // Windows
-    if (layer === "far") {
-      if (variant === "night") {
-        for (let wy = top + 3; wy < HZ - 2; wy += 4)
-          for (let wx = x + 1; wx < x + w - 1; wx += 3)
-            if (rng() < 0.12) windows.push({ x: wx, y: wy, c: pal.rimMid, on: true });
-      }
-      return;
-    }
+    if (layer === "far") return;
     if (w < 3) return;
     const style = rng();
     if (style < 0.12) return; // dark building
@@ -349,7 +288,6 @@ function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
     fill(towerX - hw, y, hw * 2 + 1, 1, pal.towerShaft);
     fill(towerX - hw, y, 1, 1, pal.towerEdge);
   }
-  if (pal.towerLine) fill(towerX, podY + 5, 1, HZ - podY - 5, pal.towerLine);
   // Main pod
   const podRows: [number, number, string][] = [
     [-4, 3, pal.towerShaft],
@@ -374,7 +312,6 @@ function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
   // Antenna
   fill(towerX, antennaTopY, 1, podY - 25 - antennaTopY, pal.towerShaft);
   fill(towerX - 1, podY - 35, 3, 10, pal.towerShaft);
-  if (pal.towerLine) fill(towerX, antennaTopY + 4, 1, podY - 29 - antennaTopY, pal.towerLine);
 
   // --- Rogers Centre dome ------------------------------------------------
   const baseTop = HZ - 9;
@@ -398,7 +335,7 @@ function buildWorld(W: number, variant: SkylineVariant, seed: number): World {
   const shoreLights: number[] = [];
   for (let x = 1; x < W; x += ri(3, 9)) shoreLights.push(x);
 
-  // --- Sky body (sun / moon) ----------------------------------------------
+  // --- Sun ----------------------------------------------------------------
   const angle = new Float32Array(W * HZ);
   const dist = new Float32Array(W * HZ);
   for (let y = 0; y < HZ; y++) {
@@ -533,7 +470,7 @@ const FERRY = [
 ];
 
 function drawSky(w: World, t: number) {
-  const { W, skyRgb, angle, dist, body, pal } = w;
+  const { W, skyRgb, angle, dist, body } = w;
   const data = w.skyImage.data;
   const n = skyRgb.length - 1;
   const rayCount = 11;
@@ -548,29 +485,22 @@ function drawSky(w: World, t: number) {
       let rgb: RGB;
       if (d <= body.r) {
         // Retro stripes through the lower half of the sun
-        if (pal.body === "sun" && y > body.y + 3 && (y - body.y) % 4 === 0) {
+        if (y > body.y + 3 && (y - body.y) % 4 === 0) {
           rgb = skyRgb[n];
-        } else if (pal.body === "moon" && ((x === body.x - 2 && y === body.y - 1) || (x === body.x + 2 && y === body.y + 2) || (x === body.x + 1 && y === body.y - 3))) {
-          rgb = w.bodyRingRgb;
         } else {
           rgb = w.bodyCoreRgb;
         }
       } else if (d <= body.r + 1.3) {
         rgb = w.bodyRingRgb;
       } else {
-        let boost = 0;
-        if (pal.rays) {
-          const a = angle[i];
-          let ray = Math.sin(a * rayCount + t * 0.3) * 0.5 + 0.5;
-          ray = ray * ray * ray * ray;
-          let ray2 = Math.sin(a * 7 - t * 0.19) * 0.5 + 0.5;
-          ray2 = ray2 * ray2 * ray2 * ray2 * ray2 * ray2;
-          const fall = Math.max(0, 1 - d / rayReach);
-          const pulse = 0.85 + Math.sin(t * 0.9) * 0.15;
-          boost = (ray * 2.6 + ray2 * 1.4) * fall * fall * pulse + Math.max(0, 1 - d / 46) * 3.2;
-        } else {
-          boost = Math.max(0, 1 - d / 26) * 2.2;
-        }
+        const a = angle[i];
+        let ray = Math.sin(a * rayCount + t * 0.3) * 0.5 + 0.5;
+        ray = ray * ray * ray * ray;
+        let ray2 = Math.sin(a * 7 - t * 0.19) * 0.5 + 0.5;
+        ray2 = ray2 * ray2 * ray2 * ray2 * ray2 * ray2;
+        const fall = Math.max(0, 1 - d / rayReach);
+        const pulse = 0.85 + Math.sin(t * 0.9) * 0.15;
+        const boost = (ray * 2.6 + ray2 * 1.4) * fall * fall * pulse + Math.max(0, 1 - d / 46) * 3.2;
         let idx = Math.floor(base + boost + BAYER4[brow + (x & 3)]);
         if (idx > n) idx = n;
         rgb = skyRgb[idx];
@@ -745,9 +675,8 @@ export interface SkylineRenderer {
 
 export function createSkylineRenderer(
   canvas: HTMLCanvasElement,
-  options: { variant?: SkylineVariant; seed?: number } = {},
+  options: { seed?: number } = {},
 ): SkylineRenderer {
-  const variant = options.variant ?? "sunset";
   const seed = options.seed ?? 416;
   const ctx = canvas.getContext("2d")!;
   let world: World | null = null;
@@ -760,7 +689,7 @@ export function createSkylineRenderer(
       canvas.width = W;
       canvas.height = SCENE_H;
       ctx.imageSmoothingEnabled = false;
-      world = buildWorld(W, variant, seed);
+      world = buildWorld(W, seed);
     },
     render(t) {
       if (world) renderFrame(ctx, world, t);

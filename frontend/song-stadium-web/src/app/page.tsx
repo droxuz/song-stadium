@@ -1,6 +1,7 @@
 "use client"
-import { ListeningRoom, ConnectionStatus } from "./components/ListeningRoom";
+import { ListeningRoom } from "./components/ListeningRoom";
 import { PixelSkyline } from "./components/PixelSkyline";
+import { GameModeSelect, GAME_MODES } from "./components/GameModeSelect";
 import {useEffect, useState} from 'react';
 import { useSocket } from './SocketProvider';
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ export default function Home() {
   const socket = useSocket();
   const router = useRouter();
   const [status, setStatus] = useState<QueueStatus>('connecting');
-  const [match, setMatch] = useState<Match | null>(null);
+  const [gameMode, setGameMode] = useState(GAME_MODES[0].id);
   const [message, setMessage] = useState('Connecting to the server…');
 
   // Subscribe to the shared socket without owning its connection lifecycle.
@@ -24,7 +25,6 @@ export default function Home() {
     const onConnect = () => {
       console.log(`Connected to Server: ${socket.id}`)
       setStatus('idle');
-      setMatch(null);
       setMessage('Connected. Join the queue to find an opponent.');
     };
 
@@ -52,20 +52,17 @@ export default function Home() {
     };
 
     const onMatchFound = (data: Match) => {
-      setMatch(data);
       setStatus('matched');
       router.push(`/game/${encodeURIComponent(data.roomId)}`);
       setMessage('Match found! Both players have joined the lobby.');
     };
 
     const onMatchCancelled = (data: { roomId: string; message: string }) => {
-      setMatch(null);
       setStatus('idle');
       setMessage(data.message);
     };
 
     const onDisconnect = () => {
-      setMatch(null);
       setStatus('disconnected');
       setMessage('Disconnected. Reconnect before joining another queue.');
     };
@@ -106,27 +103,18 @@ export default function Home() {
   };
 
   return (
-    <ListeningRoom>
-      <PixelSkyline variant="night" className="pixel-skyline-hero" />
-      <div className="lr-lobby lr-lobby-centered lr-setup">
-        <section className="lr-match-card" aria-label="Matchmaking" data-status={status}>
-          <div className="lr-card-heading">
-            <ConnectionStatus connection={status === 'idle' || status === 'queued' || status === 'matched' ? 'Connected' : status === 'connecting' ? 'Connecting…' : 'Disconnected'} />
-            <span className="lr-pill">1 vs 1</span>
-          </div>
-          <h2>{status === 'queued' ? 'In Queue.' : status === 'matched' ? 'Match Found.' : 'Classic Guess'}</h2>
-          <p>Guess the song. Every second counts.</p>
-          <div className="lr-match-specs"><span><b>02</b>Players</span><span><b>05</b>Clues</span><span><b>60s</b>Rounds</span></div>
+    <ListeningRoom backdrop={<PixelSkyline className="pixel-skyline-backdrop" />}>
+      <div className="lr-home">
+        <div className="lr-play-stack">
+          <GameModeSelect modes={GAME_MODES} value={gameMode} onChange={setGameMode} disabled={status === 'queued' || status === 'matched'} />
           {status === 'queued' ? (
-            <button type="button" className="lr-secondary" onClick={handleQueueDisconnection}>Leave queue <span aria-hidden="true">↗</span></button>
+            <button type="button" className="lr-secondary lr-play-button" onClick={handleQueueDisconnection}>Leave queue <span aria-hidden="true">↗</span></button>
           ) : (
-            <button type="button" className="lr-primary" disabled={status !== 'idle'} onClick={handleQueueConnection}>
+            <button type="button" className="lr-primary lr-play-button" disabled={status !== 'idle'} onClick={handleQueueConnection}>
               {status === 'matched' ? 'Opening your match…' : status === 'connecting' ? 'Connecting…' : status === 'disconnected' ? 'Waiting for connection…' : 'Find a match'}<span aria-hidden="true">↗</span>
             </button>
           )}
-          {match && <p className="lr-room-label">Room: {match.roomId}<br />Players: {match.playerIDs.length} / 2</p>}
-        </section>
-        
+        </div>
       </div>
     </ListeningRoom>
   );

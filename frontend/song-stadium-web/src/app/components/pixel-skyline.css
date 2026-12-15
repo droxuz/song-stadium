@@ -10,22 +10,21 @@
     display: block;
     width: 100%;
     height: 100%;
+    /* Narrow (portrait) screens get a scene wider than the viewport; crop it instead of squashing pixels. */
+    object-fit: cover;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
 }
 
-/* Full-bleed hero that breaks out of .listening-room's side padding.
-   overflow-x: clip stops 100vw from causing a sideways scrollbar on Windows. */
-.listening-room { overflow-x: clip; }
-.pixel-skyline.pixel-skyline-hero {
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-    margin-bottom: 48px;
-    border-top: 4px solid var(--lr-ink, #332a24);
-    border-bottom: 4px solid var(--lr-ink, #332a24);
+/* Fills the viewport behind the page; nav and content sit above it. */
+.pixel-skyline.pixel-skyline-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
 }
 
 @media (max-width: 760px) {
     .pixel-skyline { height: clamp(200px, 56vw, 340px); }
-    .pixel-skyline.pixel-skyline-hero { margin-bottom: 32px; }
 }

@@ -2,11 +2,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import "./listening-room.css";
 
-export function ListeningRoom({ children, inGame = false }: {
+export function ListeningRoom({ children, backdrop, inGame = false }: {
     children: ReactNode;
+    /** Full-screen scene painted behind the nav and page content. */
+    backdrop?: ReactNode;
     inGame?: boolean;
 }) {
     return <div className="listening-room">
+        {backdrop}
         <header className="lr-nav">
             <Link href="/" className="lr-wordmark" aria-label="The 6ix Sense home">
                 The 6ix Sense<span>.</span>
