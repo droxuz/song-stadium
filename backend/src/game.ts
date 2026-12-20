@@ -4,7 +4,7 @@ export interface GameState {
     roundPhase: "guessing" | "reveal";
     roundNumber: number;
     correctSongId: string; // Server 
-    roundStartedAt: number;
+    roundStartedAt: number; // Guessing opens here, after the pre-round countdown.
     roundEndsAt: number;
     players: Record<string, {
         score: number;
@@ -32,7 +32,10 @@ export function getPlayerView(game: GameState, playerID: string) {
         status: game.status,
         roundPhase: game.roundPhase,
         roundNumber: game.roundNumber,
+        roundStartsAt: game.roundStartedAt,
         roundEndsAt: game.roundEndsAt,
+        // Lets clients correct for clock skew, so the countdown ends when the server opens the round.
+        serverTime: Date.now(),
         playerID,
         clueIndex: player.clueIndex,
         clueSeconds: CLUES[player.clueIndex]!.seconds,
@@ -48,6 +51,7 @@ export function createGameState(
     playerIDs: [string, string],
     correctSongId: string,
     roundDuration: number,
+    countdown = 0,
 ): GameState {
     const game: GameState = {
         roomId,
@@ -61,22 +65,23 @@ export function createGameState(
             playerID, { score: 0, clueIndex: 0, finishedRound: false },
         ])),
     };
-    startRound(game, correctSongId, roundDuration);
+    startRound(game, correctSongId, roundDuration, countdown);
     return game;
 }
 
-// The caller selects the song. Duration is in milliseconds.
-export function startRound(game: GameState, songId: string, roundDuration: number) {
+// The caller selects the song. Durations are in milliseconds; guessing opens once the countdown ends.
+export function startRound(game: GameState, songId: string, roundDuration: number, countdown = 0) {
     if (game.status !== "playing" || game.roundPhase !== "reveal" || game.roundNumber >= TOTAL_ROUNDS) {
         return { accepted: false } as const;
     }
-    if (!songId.trim() || !Number.isFinite(roundDuration) || roundDuration <= 0) {
-        throw new Error("A round needs a song ID and a positive, finite duration.");
+    if (!songId.trim() || !Number.isFinite(roundDuration) || roundDuration <= 0 ||
+        !Number.isFinite(countdown) || countdown < 0) {
+        throw new Error("A round needs a song ID, a positive, finite duration, and a non-negative countdown.");
     }
 
     game.roundNumber++;
     game.correctSongId = songId;
-    game.roundStartedAt = Date.now();
+    game.roundStartedAt = Date.now() + countdown;
     game.roundEndsAt = game.roundStartedAt + roundDuration;
     game.roundPhase = "guessing";
     for (const player of Object.values(game.players)) {
@@ -115,11 +120,17 @@ export function finishRound(game: GameState, roundNumber: number) {
     } as const;
 }
 
+// Players may act on a round only between the end of its countdown and its deadline.
+export function isRoundOpen(game: GameState, roundNumber: number, now: number) {
+    return game.status === "playing" && game.roundPhase === "guessing" && game.roundNumber === roundNumber &&
+        now >= game.roundStartedAt && now < game.roundEndsAt;
+}
+
 export function submitGuess(game: GameState, playerID: string, song: string, roundNumber: number) {
     if (!Object.hasOwn(game.players, playerID)) return { accepted: false };
     const player = game.players[playerID];
     const now = Date.now();
-    if (!player || game.status !== "playing" || game.roundPhase !== "guessing" || game.roundNumber !== roundNumber || now >= game.roundEndsAt || player.finishedRound) {
+    if (!player || !isRoundOpen(game, roundNumber, now) || player.finishedRound) {
         return { accepted: false };
     }
     if (song !== game.correctSongId) {
@@ -141,7 +152,7 @@ export function submitGuess(game: GameState, playerID: string, song: string, rou
 export function skipClue(game: GameState, playerID: string, roundNumber: number) {
     if (!Object.hasOwn(game.players, playerID)) return { accepted: false } as const;
     const player = game.players[playerID];
-    if (!player || game.status !== "playing" || game.roundPhase !== "guessing" || game.roundNumber !== roundNumber || Date.now() >= game.roundEndsAt || player.finishedRound) {
+    if (!player || !isRoundOpen(game, roundNumber, Date.now()) || player.finishedRound) {
         return { accepted: false } as const;
     }
     if (player.clueIndex < CLUES.length - 1) {

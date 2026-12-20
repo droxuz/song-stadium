@@ -1,4 +1,4 @@
-.game-preview-tools { padding: 18px max(24px, calc((100vw - 1160px) / 2)); background: #232c36; color: #f5f5f5; font: 13px/1.5 Arial, sans-serif; }
+.game-preview-tools { position: relative; z-index: 2; padding: 18px max(24px, calc((100vw - 1160px) / 2)); background: #232c36; color: #f5f5f5; font: 13px/1.5 Arial, sans-serif; }
 .game-preview-title { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .game-preview-title strong { font-size: 16px; }
 .game-preview-title > span, .game-preview-tools > p { color: #c3cbd3; font-size: 12px; }

@@ -1,7 +1,8 @@
+/* Fills the viewport behind the page; nav and content sit above it. */
 .pixel-skyline {
-    position: relative;
-    width: 100%;
-    height: clamp(240px, 36vw, 520px);
+    position: fixed;
+    inset: 0;
+    z-index: 0;
     overflow: hidden;
     background: #1d1b4f;
 }
@@ -14,17 +15,4 @@
     object-fit: cover;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
-}
-
-/* Fills the viewport behind the page; nav and content sit above it. */
-.pixel-skyline.pixel-skyline-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    width: auto;
-    height: auto;
-}
-
-@media (max-width: 760px) {
-    .pixel-skyline { height: clamp(200px, 56vw, 340px); }
 }

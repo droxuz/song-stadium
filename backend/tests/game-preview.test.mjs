@@ -73,6 +73,21 @@ test('preview can freeze the deadline or let it expire and reject late actions',
     assert.equal((await request(connection, 'skipClue', { roundNumber: 1 }, 'clueResult')).accepted, false);
 });
 
+test('preview countdown holds the frozen clock and clue actions until the round opens', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: 100000 });
+    const connection = new PreviewConnection();
+    connection.configure({ ...DEFAULT_SETTINGS, scene: 'countdown' });
+    const view = await request(connection, 'getGameState', {}, 'gameState');
+    assert.equal(view.roundStartsAt - Date.now(), 3000);
+    assert.equal(view.roundEndsAt - view.roundStartsAt, 45000);
+    assert.equal((await request(connection, 'skipClue', { roundNumber: 1 }, 'clueResult')).accepted, false);
+    t.mock.timers.tick(1500);
+    connection.tick();
+    assert.equal((await request(connection, 'getGameState', {}, 'gameState')).roundEndsAt - view.roundStartsAt, 45000);
+    t.mock.timers.tick(1500);
+    assert.equal((await request(connection, 'skipClue', { roundNumber: 1 }, 'clueResult')).accepted, true);
+});
+
 test('disconnect and reset restore the connection while removed listeners stay removed', async () => {
     const connection = new PreviewConnection();
     const events = [];

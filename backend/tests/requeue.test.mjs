@@ -66,6 +66,7 @@ function setup(t, options = {}) {
     ]);
     const manager = createGameManager(
         players, round => `secret-song-${round}`, 60_000, options.revealDuration ?? 10,
+        undefined, 0,
     );
     const io = {
         sockets: { adapter: { rooms } },

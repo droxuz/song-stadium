@@ -10,7 +10,7 @@ const SONGS: SongOption[] = [
     { id: "preview-4", title: "Hold On, We're Going Home", artist: "Drake" },
 ];
 
-export type PreviewScene = "playing" | "waiting" | "reveal" | "finished" | "opponent-left" | "disconnected" | "error";
+export type PreviewScene = "countdown" | "playing" | "waiting" | "reveal" | "finished" | "opponent-left" | "disconnected" | "error";
 
 export interface PreviewSettings {
     scene: PreviewScene;
@@ -28,13 +28,20 @@ export const DEFAULT_SETTINGS: PreviewSettings = {
     yourScore: 750, opponentScore: 500, freezeTimer: true, audioError: false,
 };
 
+// Scenes where the round is live: the clock runs and clue actions are answered.
+const LIVE_SCENES: PreviewScene[] = ["countdown", "playing", "waiting"];
+const COUNTDOWN_MS = 3000;
+
 function createView(settings: PreviewSettings): PlayerGameView {
+    const roundStartsAt = Date.now() + (settings.scene === "countdown" ? COUNTDOWN_MS : 0);
     return {
         roomId: PREVIEW_ROOM, playerID: "you",
         status: settings.scene === "finished" ? "finished" : "playing",
         roundPhase: settings.scene === "reveal" || settings.scene === "finished" ? "reveal" : "guessing",
         roundNumber: settings.roundNumber,
-        roundEndsAt: Date.now() + settings.secondsLeft * 1000,
+        roundStartsAt,
+        roundEndsAt: roundStartsAt + settings.secondsLeft * 1000,
+        serverTime: Date.now(),
         clueIndex: settings.clueIndex,
         clueSeconds: CLUES[settings.clueIndex]!,
         finishedRound: settings.scene === "waiting" || settings.scene === "reveal" || settings.scene === "finished",
@@ -106,14 +113,16 @@ export class PreviewConnection implements GameConnection {
         } else if (this.settings.scene === "error") {
             this.notify("gameError", { message: "The game did not respond. Try loading it again." });
         } else {
-            this.notify("gameState", { ...this.game, scores: { ...this.game.scores } });
+            this.notify("gameState", { ...this.game, serverTime: Date.now(), scores: { ...this.game.scores } });
         }
     }
 
     tick() {
-        if (!this.connected || !["playing", "waiting"].includes(this.settings.scene)) return;
+        if (!this.connected || !LIVE_SCENES.includes(this.settings.scene)) return;
         if (this.game.roundPhase !== "guessing") return;
-        if (this.settings.freezeTimer) this.game.roundEndsAt = Date.now() + this.settings.secondsLeft * 1000;
+        if (this.settings.freezeTimer) {
+            this.game.roundEndsAt = Math.max(Date.now(), this.game.roundStartsAt) + this.settings.secondsLeft * 1000;
+        }
         if (Date.now() >= this.game.roundEndsAt) {
             this.game.roundPhase = "reveal";
             this.game.finishedRound = true;
@@ -131,9 +140,9 @@ export class PreviewConnection implements GameConnection {
         if (event === "getGameState") return this.publish();
         if (event === "getSongCatalog") return this.notify("songCatalog", { roomId: PREVIEW_ROOM, songs: SONGS });
         const game = this.game;
-        const available = ["playing", "waiting"].includes(this.settings.scene) &&
+        const available = LIVE_SCENES.includes(this.settings.scene) &&
             game.status === "playing" && game.roundPhase === "guessing" && !game.finishedRound &&
-            data.roundNumber === game.roundNumber && Date.now() < game.roundEndsAt;
+            data.roundNumber === game.roundNumber && Date.now() >= game.roundStartsAt && Date.now() < game.roundEndsAt;
         if (event === "getClueAudio") {
             if (!available || data.clueIndex !== game.clueIndex) return;
             const identity = { roomId: PREVIEW_ROOM, roundNumber: game.roundNumber, clueIndex: game.clueIndex };

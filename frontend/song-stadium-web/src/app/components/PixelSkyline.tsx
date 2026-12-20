@@ -8,12 +8,10 @@ const FPS = 24; // stepped frame rate keeps the motion feeling "16-bit"
 
 export function PixelSkyline({
     seed = 416,
-    className = "",
     label = "Pixel art Toronto skyline at sunset with the CN Tower and Rogers Centre over Lake Ontario",
 }: {
     /** Change to get a different procedurally generated skyline. */
     seed?: number;
-    className?: string;
     label?: string;
 }) {
     const wrapRef = useRef<HTMLDivElement>(null);
@@ -76,7 +74,7 @@ export function PixelSkyline({
     }, [seed]);
 
     return (
-        <div ref={wrapRef} className={`pixel-skyline ${className}`}>
+        <div ref={wrapRef} className="pixel-skyline">
             <canvas ref={canvasRef} role="img" aria-label={label} />
         </div>
     );

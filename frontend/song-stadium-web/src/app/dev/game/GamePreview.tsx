@@ -31,6 +31,7 @@ export default function GamePreview() {
             <div className="game-preview-fields">
                 <label>Screen
                     <select value={settings.scene} onChange={event => setSettings(current => ({ ...current, scene: event.target.value as PreviewScene }))}>
+                        <option value="countdown">Countdown (3, 2, 1)</option>
                         <option value="playing">Playing</option>
                         <option value="waiting">Waiting for opponent</option>
                         <option value="reveal">Round complete</option>

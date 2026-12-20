@@ -58,11 +58,34 @@ test('speed bonus stays bounded and deadline guesses cannot score', t => {
     let now = 1_000_000;
     t.mock.method(Date, 'now', () => now);
     const game = createGame();
-    now -= 1000; // A backwards wall-clock adjustment cannot give more than 2x.
+    now -= 1000; // A backwards wall-clock adjustment reopens the countdown instead of scoring above 2x.
+    assert.equal(submitGuess(game, 'a', 'song-1', 1).accepted, false);
+    now += 1000;
     assert.equal(submitGuess(game, 'a', 'song-1', 1).score, 1000);
     now = game.roundEndsAt;
     assert.equal(submitGuess(game, 'b', 'song-1', 1).accepted, false);
     assert.equal(game.players.b.score, 0);
+});
+
+test('a countdown holds guesses and skips, then the speed bonus starts from full', t => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    const game = createGameState('room', ['a', 'b'], 'song-1', 30_000, 3_000);
+    assert.equal(game.roundStartedAt, now + 3_000);
+    assert.equal(game.roundEndsAt, now + 33_000);
+    now += 2_999;
+    assert.equal(skipClue(game, 'a', 1).accepted, false);
+    assert.equal(submitGuess(game, 'a', 'song-1', 1).accepted, false);
+    assert.equal(game.players.a.clueIndex, 0);
+    now += 1;
+    const result = submitGuess(game, 'a', 'song-1', 1);
+    assert.equal(result.timeMultiplier, 2);
+    assert.equal(result.score, 1000);
+    submitGuess(game, 'b', 'song-1', 1);
+    finishRound(game, 1);
+    startRound(game, 'song-2', 30_000, 3_000);
+    assert.equal(game.roundStartedAt, now + 3_000);
+    assert.equal(skipClue(game, 'a', 2).accepted, false);
 });
 
 test('round transitions preserve scores and reset progress', t => {

@@ -3,7 +3,7 @@ import type { Match } from './queue.js';
 import { readFile } from 'node:fs/promises';
 import { randomInt } from 'node:crypto';
 import {
-    createGameState, finishRound, getPlayerView, skipClue, startRound, submitGuess,
+    createGameState, finishRound, getPlayerView, isRoundOpen, skipClue, startRound, submitGuess,
     CLUES, type GameState,
 } from './game.js';
 import { prepareClueAudio } from './audio.js';
@@ -50,6 +50,7 @@ export function createGameManager(
     roundDuration = 120_000,
     revealDuration = 3_000,
     loadAudio: (songId: string) => Promise<readonly Buffer[]> = loadSongAudio,
+    countdown = 3_000,
 ) {
     // Private to this backend process. Neither map is exposed through socket events.
     const games = new Map<string, GameState>();
@@ -119,7 +120,7 @@ export function createGameManager(
             if (games.get(game.roomId) !== game) return;
             try {
                 const nextSongId = selectSong(game.roundNumber + 1, game.correctSongId);
-                startRound(game, nextSongId, roundDuration);
+                startRound(game, nextSongId, roundDuration, countdown);
                 scheduleDeadline(game);
             } catch (error) {
                 console.error('Could not start the next round:', error);
@@ -156,7 +157,7 @@ export function createGameManager(
             if (match.playerIDs.some(id => assignments.has(id))) {
                 throw new Error('A player already has an active game.');
             }
-            const game = createGameState(match.roomId, match.playerIDs, selectSong(1), roundDuration);
+            const game = createGameState(match.roomId, match.playerIDs, selectSong(1), roundDuration, countdown);
             games.set(match.roomId, game);
             for (const id of match.playerIDs) assignments.set(id, match.roomId);
             scheduleDeadline(game);
@@ -237,8 +238,7 @@ export function createGameManager(
                     return games.get(game.roomId) === game &&
                         connectedPlayers.get(playerID) === socket && socket.connected &&
                         assignments.get(playerID) === game.roomId && socket.rooms.has(game.roomId) &&
-                        game.status === 'playing' && game.roundPhase === 'guessing' &&
-                        game.roundNumber === roundNumber && Date.now() < game.roundEndsAt &&
+                        isRoundOpen(game, roundNumber, Date.now()) &&
                         !player.finishedRound && player.clueIndex === clueIndex;
                 };
                 if (!isCurrent()) {

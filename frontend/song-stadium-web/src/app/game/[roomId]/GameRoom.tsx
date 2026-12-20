@@ -37,6 +37,8 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
     const [requestVersion, setRequestVersion] = useState(0);
     const [now, setNow] = useState(() => Date.now());
     const currentRound = useRef(0);
+    // Server clock minus this browser's clock, so countdowns and deadlines follow the server.
+    const clockOffset = useRef(0);
     const actionPending = useRef(false);
 
     useEffect(() => {
@@ -66,9 +68,10 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
                 actionPending.current = false;
                 setPending(false);
             }
+            clockOffset.current = data.serverTime - Date.now();
             setGame(data);
             setError(null);
-            setNow(Date.now());
+            setNow(data.serverTime);
         }
 
         function handleResult(data: ActionResult, isGuess: boolean) {
@@ -154,7 +157,7 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
     }, [socket, roomId, requestVersion]);
 
     useEffect(() => {
-        const timer = setInterval(() => setNow(Date.now()), 250);
+        const timer = setInterval(() => setNow(Date.now() + clockOffset.current), 100);
         return () => clearInterval(timer);
     }, []);
 
@@ -169,7 +172,10 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
         return () => clearTimeout(timeout);
     }, [pending]);
 
-    const canAct = Boolean(socket?.connected && game && !error && !cancelled && !pending &&
+    const countingDown = Boolean(game && game.status === "playing" && game.roundPhase === "guessing" &&
+        now < game.roundStartsAt);
+    const startsIn = game ? Math.ceil((game.roundStartsAt - now) / 1000) : 0;
+    const canAct = Boolean(socket?.connected && game && !error && !cancelled && !pending && !countingDown &&
         game.status === "playing" && game.roundPhase === "guessing" &&
         !game.finishedRound && now < game.roundEndsAt);
 
@@ -191,7 +197,8 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
         sendAction("submitGuess");
     }
 
-    const secondsLeft = game ? Math.max(0, Math.ceil((game.roundEndsAt - now) / 1000)) : 0;
+    // The round's clock holds at its full length until the countdown ends.
+    const secondsLeft = game ? Math.max(0, Math.ceil((game.roundEndsAt - Math.max(now, game.roundStartsAt)) / 1000)) : 0;
 
     const finished = game?.status === "finished";
     const myScore = game?.scores[game.playerID] ?? 0;
@@ -216,15 +223,9 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
     return (
         <ListeningRoom inGame>
             <header className="lr-game-heading">
-                <div>
-                    <h1 data-outcome={finished && !cancelled ? outcome : undefined}>
-                        {cancelled ? "Opponent left." : finished ? outcomeTitle : "Classic Guess"}
-                    </h1>
+                <div className="lr-clock" role="timer" aria-label="Time remaining">
+                    <b>{!cancelled && game?.roundPhase === "guessing" ? String(secondsLeft).padStart(2, "0") : "-"}</b>
                 </div>
-                {!cancelled && <div className="lr-clock" role="timer" aria-label="Time remaining">
-                    <span>{game?.roundPhase === "guessing" ? "TIME LEFT" : "THE MATCH"}</span>
-                    <b>{game?.roundPhase === "guessing" ? `00:${String(secondsLeft).padStart(2, "0")}` : "—"}</b>
-                </div>}
             </header>
 
             {error ? (
@@ -244,7 +245,11 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
             {game && (
                 <div className="lr-game-grid">
                     {game.status === "playing" ? (
-                        <section className="lr-player" aria-label="Song clue">
+                        <section className="lr-player" aria-label="Song clue" data-countdown={countingDown || undefined}>
+                            {countingDown && <div className="lr-countdown" role="status" aria-live="assertive">
+                                <span className="lr-eyebrow">Round {game.roundNumber} of 2 · Get ready</span>
+                                <b key={startsIn}>{startsIn}</b>
+                            </div>}
                             <div className="lr-card-heading">
                                 <h2 className="lr-eyebrow">Your audio clue · {game.clueIndex + 1} of 5</h2>
                                 <span className="lr-pill">{game.clueSeconds} SECONDS</span>
@@ -253,7 +258,7 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
                                 roomId={roomId} roundNumber={game.roundNumber} clueIndex={game.clueIndex}
                                 disabled={!canAct} volume={volume} onVolumeChange={setVolume}
                                 onSkip={() => sendAction("skipClue")}
-                                available={Boolean(socket.connected && !error && !cancelled && game.roundPhase === "guessing" && !game.finishedRound && secondsLeft > 0)} />}
+                                available={Boolean(socket.connected && !error && !cancelled && game.roundPhase === "guessing" && !countingDown && !game.finishedRound && secondsLeft > 0)} />}
                             <div className="lr-clues" aria-label={`Clue ${game.clueIndex + 1} of 5`}>
                                 {[0.1, 0.2, 0.5, 1, 5].map((seconds, index) => (
                                     <div key={seconds} className={index <= game.clueIndex ? "unlocked" : undefined}>

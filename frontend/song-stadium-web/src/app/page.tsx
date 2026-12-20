@@ -1,6 +1,5 @@
 "use client"
 import { ListeningRoom } from "./components/ListeningRoom";
-import { PixelSkyline } from "./components/PixelSkyline";
 import { GameModeSelect, GAME_MODES } from "./components/GameModeSelect";
 import {useEffect, useState} from 'react';
 import { useSocket } from './SocketProvider';
@@ -103,7 +102,7 @@ export default function Home() {
   };
 
   return (
-    <ListeningRoom backdrop={<PixelSkyline className="pixel-skyline-backdrop" />}>
+    <ListeningRoom>
       <div className="lr-home">
         <div className="lr-play-stack">
           <GameModeSelect modes={GAME_MODES} value={gameMode} onChange={setGameMode} disabled={status === 'queued' || status === 'matched'} />

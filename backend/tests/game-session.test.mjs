@@ -27,7 +27,7 @@ async function setup(t, options = {}) {
     const manager = createGameManager(
         players, options.selectSong ?? (round => `secret-song-${round}`),
         options.duration ?? 60_000, options.revealDuration ?? 3_000,
-        options.loadAudio,
+        options.loadAudio, options.countdown ?? 0,
     );
     io.on('connection', socket => {
         const id = `player-${players.size + 1}`;
@@ -71,7 +71,7 @@ test('public view is an explicit copy without the answer or future private field
     game.privateSongUrl = '/secret-answer/full-song.mp3';
     const view = getPlayerView(game, 'a');
     assert.deepEqual(Object.keys(view).sort(), [
-        'roomId', 'status', 'roundPhase', 'roundNumber', 'roundEndsAt', 'playerID',
+        'roomId', 'status', 'roundPhase', 'roundNumber', 'roundStartsAt', 'roundEndsAt', 'serverTime', 'playerID',
         'clueIndex', 'clueSeconds', 'finishedRound', 'scores',
     ].sort());
     assert.equal(JSON.stringify(view).includes('secret-answer'), false);
@@ -302,6 +302,22 @@ test('audio uses only the requesting player’s clue and matching scoring multip
     }, 'guessResult');
     assert.equal(opponent.score, Math.round(500 * opponent.timeMultiplier));
     assert.deepEqual(otherAudio, []);
+});
+
+test('the pre-round countdown withholds audio and actions until the round opens', async t => {
+    let loads = 0;
+    const app = await setup(t, { countdown: 400, loadAudio: async () => { loads++; return CLUES.map(() => Buffer.from('clip')); } });
+    const identity = { roomId: 'room-A', roundNumber: 1, clueIndex: 0 };
+    const view = await request(app.first, 'getGameState', { roomId: 'room-A' }, 'gameState');
+    assert.equal(view.roundEndsAt - view.roundStartsAt, 60_000);
+    assert.ok(view.roundStartsAt > Date.now());
+    assert.ok((await request(app.first, 'getClueAudio', identity, 'clueAudioError')).message);
+    assert.equal((await request(app.first, 'skipClue', { roomId: 'room-A', roundNumber: 1 }, 'clueResult')).accepted, false);
+    assert.equal((await request(app.first, 'submitGuess', { ...identity, songId: 'secret-song-1' }, 'guessResult')).accepted, false);
+    assert.equal(loads, 0);
+    await new Promise(resolve => setTimeout(resolve, view.roundStartsAt - Date.now() + 20));
+    assert.equal((await request(app.first, 'getClueAudio', identity, 'clueAudio')).audio.toString(), 'clip');
+    assert.equal((await request(app.first, 'submitGuess', { ...identity, songId: 'secret-song-1' }, 'guessResult')).correct, true);
 });
 
 test('foreign, future, stale, and finished audio requests never invoke the loader', async t => {

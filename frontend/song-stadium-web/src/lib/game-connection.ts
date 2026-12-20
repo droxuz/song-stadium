@@ -5,7 +5,11 @@ export interface PlayerGameView {
     status: "playing" | "finished";
     roundPhase: "guessing" | "reveal";
     roundNumber: number;
+    /** Guessing opens here; until then the pre-round countdown runs. */
+    roundStartsAt: number;
     roundEndsAt: number;
+    /** The server's clock when this view was sent. */
+    serverTime: number;
     playerID: string;
     clueIndex: number;
     clueSeconds: number;
