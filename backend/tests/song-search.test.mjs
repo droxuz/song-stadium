@@ -26,3 +26,42 @@ test('lexical search finds titles with case, punctuation, spaces, and artist tok
     assert.ok(searchSongs(songSuggestions, 'a').length <= 8);
     assert.equal(searchSongs(songSuggestions, 'passionfruit')[0].title, 'Passionfruit');
 });
+
+test('"and" and "&" are interchangeable without losing existing searches', () => {
+    const first = query => searchSongs(songSuggestions, query)[0]?.title;
+    for (const [query, title] of [
+        ['search and rescue', 'Search & Rescue'], ['search & rescue', 'Search & Rescue'],
+        ['search rescue', 'Search & Rescue'], ['search&rescue', 'Search & Rescue'],
+        ['fire and desire', 'Fire & Desire'], ['now and forever', 'Now & Forever'],
+        ['come & see me', 'Come and See Me'], ['come and see me', 'Come and See Me'],
+        ['q a', 'Q&A'], ['q&a', 'Q&A'], ['q and a', 'Q&A'], ['you the 6', 'You & The 6'],
+    ]) assert.equal(first(query), title, query);
+
+    const joined = songSuggestions.filter(song => /&|\band\b/i.test(song.title));
+    assert.ok(joined.length > 0);
+    for (const song of joined) {
+        const withSymbol = searchSongs(songSuggestions, song.title.replace(/\band\b/gi, '&'));
+        const withWord = searchSongs(songSuggestions, song.title.replace(/&/g, ' and '));
+        assert.deepEqual(withSymbol, withWord, song.title);
+        assert.ok(withWord.some(result => result.id === song.id), song.title);
+    }
+
+    for (const query of ['passionfruit & drake', 'passionfruit and drake']) {
+        assert.ok(searchSongs(songSuggestions, query).some(song => song.title === 'Passionfruit'), query);
+    }
+    for (const query of ['search a', 'search an', 'search and', 'search and r']) {
+        assert.ok(searchSongs(songSuggestions, query).some(song => song.title === 'Search & Rescue'), query);
+    }
+    for (const query of ['SEARCH AND RESCUE', 'search  and  rescue']) {
+        assert.deepEqual(searchSongs(songSuggestions, query), searchSongs(songSuggestions, 'search and rescue'));
+    }
+
+    const lone = searchSongs(songSuggestions, 'and');
+    assert.ok(lone.length > 0 && lone.length <= 8);
+    assert.deepEqual(searchSongs(songSuggestions, '&'), lone);
+    assert.deepEqual(searchSongs(songSuggestions, '!?'), []);
+
+    assert.deepEqual(searchSongs([{ id: 'x', title: 'C & Y', artist: 'Test' }], 'candy'), []);
+    const duo = [{ id: 'y', title: 'Song', artist: 'Drake & 21 Savage' }];
+    assert.deepEqual(searchSongs(duo, 'drake and 21 savage'), duo);
+});
