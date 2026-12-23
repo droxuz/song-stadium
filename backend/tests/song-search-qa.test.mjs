@@ -106,13 +106,32 @@ test('only standalone word "and" is equivalent to "&", not letters inside words'
     assert.deepEqual(searchSongs([{ id: 'x', title: 'C & Y', artist: 'Test' }], 'candy'), []);
     assert.deepEqual(searchSongs([{ id: 'x', title: 'C and Y', artist: 'Test' }], 'candy'), []);
     assert.deepEqual(searchSongs([{ id: 'x', title: 'S & Y', artist: 'Test' }], 'sandy'), []);
-    assert.deepEqual(searchSongs([{ id: 'x', title: 'Candy', artist: 'Test' }], 'c & y'), []);
-    assert.deepEqual(searchSongs([{ id: 'x', title: 'Candy', artist: 'Test' }], 'c and y'), []);
-    assert.deepEqual(searchSongs([{ id: 'x', title: 'Sandy', artist: 'Test' }], 's & y'), []);
-    assert.deepEqual(searchSongs([{ id: 'x', title: 'Sandy', artist: 'Test' }], 's and y'), []);
     assert.deepEqual(searchSongs([{ id: 'x', title: 'Track', artist: 'S & Y' }], 'sandy'), []);
-    assert.deepEqual(searchSongs([{ id: 'x', title: 'Track', artist: 'Sandy' }], 's & y'), []);
-    assert.deepEqual(searchSongs([{ id: 'x', title: 'Track', artist: 'Sandy' }], 's and y'), []);
+
+    // Queries whose tokens are all substrings of "candy"/"sandy" still match at rank 3 under
+    // the preserved all-tokens substring rule, never as exact/prefix matches ahead of real matches.
+    const candyVsDeluxe = [
+        { id: 'candy', title: 'Candy', artist: 'Test' },
+        { id: 'deluxe', title: 'C and Y Deluxe', artist: 'Test' },
+    ];
+    assert.deepEqual(searchSongs(candyVsDeluxe, 'c & y').map(song => song.id), ['deluxe', 'candy']);
+    assert.deepEqual(searchSongs(candyVsDeluxe, 'c and y').map(song => song.id), ['deluxe', 'candy']);
+    assert.deepEqual(searchSongs(candyVsDeluxe, 'candy').map(song => song.id), ['candy']);
+
+    const sandyVsDeluxe = [
+        { id: 'sandy', title: 'Sandy', artist: 'Test' },
+        { id: 'deluxe', title: 'S & Y Deluxe', artist: 'Test' },
+    ];
+    assert.deepEqual(searchSongs(sandyVsDeluxe, 's & y').map(song => song.id), ['deluxe', 'sandy']);
+    assert.deepEqual(searchSongs(sandyVsDeluxe, 's and y').map(song => song.id), ['deluxe', 'sandy']);
+    assert.deepEqual(searchSongs(sandyVsDeluxe, 'sandy').map(song => song.id), ['sandy']);
+
+    const artistSandy = [
+        { id: 'sandy', title: 'Track', artist: 'Sandy' },
+        { id: 'sy', title: 'Track', artist: 'S & Y' },
+    ];
+    assert.deepEqual(searchSongs(artistSandy, 'sandy').map(song => song.id), ['sandy']);
+    assert.deepEqual(searchSongs(artistSandy, 's & y'), searchSongs(artistSandy, 's and y'));
 
     const cy = [{ id: 'x', title: 'C & Y', artist: 'Test' }];
     assert.deepEqual(searchSongs(cy, 'c&y'), cy);
