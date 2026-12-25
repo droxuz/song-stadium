@@ -23,6 +23,15 @@ test('lexical search finds titles with case, punctuation, spaces, and artist tok
     assert.ok(searchSongs(songSuggestions, '100 catch').some(song => song.title.includes('Catch Up')));
     assert.deepEqual(searchSongs(songSuggestions, '  '), []);
     assert.deepEqual(searchSongs(songSuggestions, 'no such song xyz'), []);
-    assert.ok(searchSongs(songSuggestions, 'a').length <= 8);
     assert.equal(searchSongs(songSuggestions, 'passionfruit')[0].title, 'Passionfruit');
+});
+
+test('search reaches every song in drake-songs.json and never cuts matches short', async () => {
+    const { songs } = JSON.parse(await readFile(new URL('../music/drake-songs.json', import.meta.url), 'utf8'));
+    const same = title => title.toLowerCase().replace(/['’‘]/g, '');
+    const missing = songs.filter(({ title }) =>
+        !searchSongs(songSuggestions, title).some(found => same(found.title) === same(title)));
+    assert.deepEqual(missing, []);
+    const byDrake = songSuggestions.filter(song => /drake/i.test(`${song.title} ${song.artist}`));
+    assert.equal(searchSongs(songSuggestions, 'drake').length, byDrake.length);
 });

@@ -13,11 +13,9 @@ export default function GamePage() {
     } catch {
         return (
             <ListeningRoom inGame>
-                <section className="lr-error">
-                    <p role="alert">This game link is invalid.</p>
-                    <div className="lr-match-actions">
-                        <Link href="/" className="lr-primary">Back to main page <span aria-hidden="true">←</span></Link>
-                    </div>
+                <section className="lr-panel lr-ending">
+                    <h1 role="alert">Broken link</h1>
+                    <div className="lr-match-actions"><Link href="/" className="lr-primary">Home</Link></div>
                 </section>
             </ListeningRoom>
         );

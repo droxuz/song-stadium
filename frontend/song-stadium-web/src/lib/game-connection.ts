@@ -15,6 +15,8 @@ export interface PlayerGameView {
     clueSeconds: number;
     finishedRound: boolean;
     scores: Record<string, number>;
+    /** Avatar code; missing if the opponent never sent a valid one. */
+    opponentAvatar?: string;
 }
 
 export interface ActionResult {

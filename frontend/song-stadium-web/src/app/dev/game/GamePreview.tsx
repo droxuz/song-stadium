@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import GameRoom from "../../game/[roomId]/GameRoom";
 import { DEFAULT_SETTINGS, PREVIEW_ROOM, PreviewConnection, type PreviewScene } from "./preview-connection";
+import type { SongOption } from "@/lib/song-search";
 import "./preview.css";
 
-export default function GamePreview() {
-    const [connection] = useState(() => new PreviewConnection());
+export default function GamePreview({ songs }: { songs: SongOption[] }) {
+    const [connection] = useState(() => new PreviewConnection(songs));
     const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS });
     const [revision, setRevision] = useState(0);
 

@@ -5,20 +5,17 @@ import { useEffect, useId, useRef, useState } from "react";
 export type GameMode = {
     id: string;
     name: string;
-    tagline: string;
     rules: { label: string; value: string }[];
 };
 
 export const GAME_MODES: GameMode[] = [
     {
         id: "classic",
-        name: "Classic Guess",
-        tagline: "Guess the song from the shortest clip you can. Earlier guesses score more.",
+        name: "Classic",
         rules: [
-            { label: "Players", value: "1 vs 1" },
             { label: "Rounds", value: "2" },
             { label: "Clues", value: "5" },
-            { label: "Round", value: "120s" },
+            { label: "Time", value: "60s" },
         ],
     },
 ];
@@ -65,19 +62,17 @@ export function GameModeSelect({ modes, value, onChange, disabled = false }: {
         <button
             type="button"
             className="lr-mode-trigger"
+            aria-label={`Mode: ${selected.name}`}
             aria-expanded={isOpen}
             aria-describedby={rulesId}
             disabled={disabled}
             onClick={() => setOpen((wasOpen) => !wasOpen)}
         >
-            <span className="lr-mode-label">Mode</span>
             <span className="lr-mode-name">{selected.name}</span>
             <i aria-hidden="true" />
         </button>
 
         <div id={rulesId} role="tooltip" className="lr-mode-rules">
-            <strong>{shown.name}</strong>
-            <p>{shown.tagline}</p>
             <dl>
                 {shown.rules.map((rule) => <div key={rule.label}><dt>{rule.label}</dt><dd>{rule.value}</dd></div>)}
             </dl>

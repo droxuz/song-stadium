@@ -12,6 +12,7 @@ const server = createServer(app);
 const PORT = 3001; //Need to change
 const connectedPlayers = new Map<string, Socket>();
 const roundDuration = 60 * 1000; // Duration 
+const MATCH_INTRO = 3000; // Matches REVEAL_MS in the frontend's page.tsx
 const games = createGameManager(connectedPlayers, undefined, roundDuration);
 
 // Creates URLs to listen to
@@ -26,7 +27,7 @@ const redis = createClient({
 });
 const queue = createQueueStore(redis);
 const lobbies = createLobbyManager(io, connectedPlayers, queue, {
-    onCreated: games.startMatch,
+    onCreated: match => games.startMatch(match, MATCH_INTRO),
     onCancelled: games.removeMatch,
     isFinished: games.isMatchFinished,
     onFinished: games.removeMatch,

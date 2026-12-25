@@ -3,12 +3,7 @@ import type { SongOption } from "../../../lib/song-search";
 
 export const PREVIEW_ROOM = "preview-room";
 const CLUES = [0.1, 0.2, 0.5, 1, 5];
-const SONGS: SongOption[] = [
-    { id: "preview-1", title: "Passionfruit", artist: "Drake" },
-    { id: "preview-2", title: "Plot Twist", artist: "Drake" },
-    { id: "preview-3", title: "God's Plan", artist: "Drake" },
-    { id: "preview-4", title: "Hold On, We're Going Home", artist: "Drake" },
-];
+const ANSWER_ID = "drake:passionfruit";
 
 export type PreviewScene = "countdown" | "playing" | "waiting" | "reveal" | "finished" | "opponent-left" | "disconnected" | "error";
 
@@ -46,6 +41,7 @@ function createView(settings: PreviewSettings): PlayerGameView {
         clueSeconds: CLUES[settings.clueIndex]!,
         finishedRound: settings.scene === "waiting" || settings.scene === "reveal" || settings.scene === "finished",
         scores: { you: settings.yourScore, opponent: settings.opponentScore },
+        opponentAvatar: "3-1-0-1-1-2-1",
     };
 }
 
@@ -79,6 +75,11 @@ export class PreviewConnection implements GameConnection {
     private game = createView(this.settings);
     private listeners = new Map<keyof GameEvents, Map<object, (data: unknown) => void>>();
     private audio = new Map<number, ArrayBuffer>();
+    private songs: SongOption[];
+
+    constructor(songs: SongOption[]) {
+        this.songs = songs;
+    }
 
     on<K extends keyof GameEvents>(event: K, listener: (data: GameEvents[K]) => void) {
         let callbacks = this.listeners.get(event);
@@ -138,7 +139,7 @@ export class PreviewConnection implements GameConnection {
     private respond(event: Parameters<GameConnection["emit"]>[0], data: GameRequest) {
         if (!this.connected || data.roomId !== PREVIEW_ROOM) return;
         if (event === "getGameState") return this.publish();
-        if (event === "getSongCatalog") return this.notify("songCatalog", { roomId: PREVIEW_ROOM, songs: SONGS });
+        if (event === "getSongCatalog") return this.notify("songCatalog", { roomId: PREVIEW_ROOM, songs: this.songs });
         const game = this.game;
         const available = LIVE_SCENES.includes(this.settings.scene) &&
             game.status === "playing" && game.roundPhase === "guessing" && !game.finishedRound &&
@@ -153,7 +154,7 @@ export class PreviewConnection implements GameConnection {
         }
         const result = { roomId: PREVIEW_ROOM, roundNumber: game.roundNumber, accepted: available };
         if (!available) return this.notify(event === "submitGuess" ? "guessResult" : "clueResult", result);
-        const correct = event === "submitGuess" && data.songId === "preview-1";
+        const correct = event === "submitGuess" && data.songId === ANSWER_ID;
         const score = correct ? Math.round(1000 * [1, 0.8, 0.6, 0.4, 0.2][game.clueIndex]!) : 0;
         if (correct) {
             game.scores.you = (game.scores.you ?? 0) + score;

@@ -26,8 +26,9 @@ export default function SongSearch({ songs, query, selectedId, disabled, onChang
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
-            setActiveIndex(index => Math.max(0, Math.min(matches.length - 1,
-                index + (event.key === "ArrowDown" ? 1 : -1))));
+            const next = Math.max(0, Math.min(matches.length - 1, activeIndex + (event.key === "ArrowDown" ? 1 : -1)));
+            setActiveIndex(next);
+            document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
         }
         if (event.key === "Enter" && visible && matches[activeIndex]) {
             event.preventDefault();
@@ -38,8 +39,8 @@ export default function SongSearch({ songs, query, selectedId, disabled, onChang
     return <div className="lr-song-search">
         <input id="song-guess" role="combobox" aria-autocomplete="list" aria-expanded={visible}
             aria-controls={listId} aria-activedescendant={visible && matches[activeIndex] ? `${listId}-${activeIndex}` : undefined}
-            aria-describedby={`${listId}-help`} value={query} maxLength={200} autoComplete="off"
-            placeholder={songs.length ? "Name the Track" : "Loading Catalog"}
+            aria-label="Song title" value={query} maxLength={200} autoComplete="off"
+            placeholder={songs.length ? "Song title" : "Loading…"}
             disabled={disabled || !songs.length} onKeyDown={onKeyDown}
             onFocus={() => { if (!selectedId) setOpen(true); }}
             onBlur={() => setOpen(false)}
@@ -49,7 +50,8 @@ export default function SongSearch({ songs, query, selectedId, disabled, onChang
                 setOpen(true);
             }}
             className="lr-song-input" />
-        {visible && <ul id={listId} role="listbox" aria-label="Matching songs"
+        {/* Keyed so each new search starts scrolled to its best match. */}
+        {visible && <ul key={query} id={listId} role="listbox" aria-label="Matching songs"
             className="lr-song-options">
             {matches.map((song, index) => <li key={song.id} id={`${listId}-${index}`} role="option"
                 aria-selected={activeIndex === index} onMouseDown={event => event.preventDefault()}
@@ -58,7 +60,7 @@ export default function SongSearch({ songs, query, selectedId, disabled, onChang
                 <strong>{song.title}</strong>
                 <small>{song.artist}</small>
             </li>)}
-            {!matches.length && <li>No matching songs. Try another title.</li>}
+            {!matches.length && <li>No match</li>}
         </ul>}
     </div>;
 }

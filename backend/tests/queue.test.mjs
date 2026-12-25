@@ -8,6 +8,7 @@ import { createQueueStore, registerQueueHandlers } from '../src/queue.ts';
 class TestSocket extends EventEmitter {
     connected = true;
     responses = [];
+    data = {};
 
     constructor() {
         super();

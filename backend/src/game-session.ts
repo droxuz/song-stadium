@@ -84,11 +84,19 @@ export function createGameManager(
         timers.delete(roomId);
     }
 
+    function sendView(socket: Socket, game: GameState, playerID: string) {
+        const opponentID = Object.keys(game.players).find(id => id !== playerID)!;
+        socket.emit('gameState', {
+            ...getPlayerView(game, playerID),
+            opponentAvatar: connectedPlayers.get(opponentID)?.data.avatar,
+        });
+    }
+
     function publish(game: GameState) {
         for (const playerID of Object.keys(game.players)) {
             const socket = connectedPlayers.get(playerID);
             if (socket?.connected && socket.rooms.has(game.roomId)) {
-                socket.emit('gameState', getPlayerView(game, playerID));
+                sendView(socket, game, playerID);
             }
         }
     }
@@ -152,12 +160,13 @@ export function createGameManager(
             // entire catalog at once. No game audio is sent to clients here.
             for (const songId of songIDs) await getSongAudio(songId);
         },
-        startMatch(match: Match) {
+        /** `intro` delays round one, in milliseconds, while clients show the players to each other. */
+        startMatch(match: Match, intro = 0) {
             if (games.has(match.roomId)) return;
             if (match.playerIDs.some(id => assignments.has(id))) {
                 throw new Error('A player already has an active game.');
             }
-            const game = createGameState(match.roomId, match.playerIDs, selectSong(1), roundDuration, countdown);
+            const game = createGameState(match.roomId, match.playerIDs, selectSong(1), roundDuration, intro + countdown);
             games.set(match.roomId, game);
             for (const id of match.playerIDs) assignments.set(id, match.roomId);
             scheduleDeadline(game);
@@ -191,7 +200,7 @@ export function createGameManager(
                 const game = findGame(data);
                 if (!game) return;
                 completeRound(game);
-                socket.emit('gameState', getPlayerView(game, playerID));
+                sendView(socket, game, playerID);
             });
 
             socket.on('getSongCatalog', (data: unknown) => {

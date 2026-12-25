@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { DEFAULT_SETTINGS, PREVIEW_ROOM, PreviewConnection } from '../../frontend/song-stadium-web/src/app/dev/game/preview-connection.ts';
 import { readClueWaveform } from '../../frontend/song-stadium-web/src/lib/clue-waveform.ts';
+
+const { songs } = JSON.parse(await readFile(new URL('../music/drake-songs.json', import.meta.url), 'utf8'));
 
 async function request(connection, event, data, response) {
     const received = [];
@@ -15,7 +18,7 @@ async function request(connection, event, data, response) {
 }
 
 test('preview fixtures provide playing, waiting, reveal, results, and cancellation without a server', async () => {
-    const connection = new PreviewConnection();
+    const connection = new PreviewConnection(songs);
     for (const scene of ['playing', 'waiting', 'reveal', 'finished']) {
         connection.configure({ ...DEFAULT_SETTINGS, scene, yourScore: 12345, opponentScore: 67890 });
         const view = await request(connection, 'getGameState', {}, 'gameState');
@@ -31,8 +34,9 @@ test('preview fixtures provide playing, waiting, reveal, results, and cancellati
 });
 
 test('preview actions advance only the current clue and a correct answer scores once', async () => {
-    const connection = new PreviewConnection();
+    const connection = new PreviewConnection(songs);
     const catalog = await request(connection, 'getSongCatalog', {}, 'songCatalog');
+    assert.equal(catalog.songs.length, songs.length);
     const song = catalog.songs.find(song => song.title === 'Passionfruit');
     assert.ok(song);
     assert.equal((await request(connection, 'skipClue', { roundNumber: 2 }, 'clueResult')).accepted, false);
@@ -49,7 +53,7 @@ test('preview actions advance only the current clue and a correct answer scores 
 });
 
 test('preview supplies valid WAV audio and waveforms for every clue and can simulate audio failure', async () => {
-    const connection = new PreviewConnection();
+    const connection = new PreviewConnection(songs);
     for (const [clueIndex, seconds] of [0.1, 0.2, 0.5, 1, 5].entries()) {
         connection.configure({ ...DEFAULT_SETTINGS, clueIndex });
         const clip = await request(connection, 'getClueAudio', { roundNumber: 1, clueIndex }, 'clueAudio');
@@ -62,7 +66,7 @@ test('preview supplies valid WAV audio and waveforms for every clue and can simu
 
 test('preview can freeze the deadline or let it expire and reject late actions', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 100000 });
-    const connection = new PreviewConnection();
+    const connection = new PreviewConnection(songs);
     t.mock.timers.tick(100000);
     connection.tick();
     assert.equal((await request(connection, 'getGameState', {}, 'gameState')).roundEndsAt - Date.now(), 45000);
@@ -75,7 +79,7 @@ test('preview can freeze the deadline or let it expire and reject late actions',
 
 test('preview countdown holds the frozen clock and clue actions until the round opens', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 100000 });
-    const connection = new PreviewConnection();
+    const connection = new PreviewConnection(songs);
     connection.configure({ ...DEFAULT_SETTINGS, scene: 'countdown' });
     const view = await request(connection, 'getGameState', {}, 'gameState');
     assert.equal(view.roundStartsAt - Date.now(), 3000);
@@ -89,7 +93,7 @@ test('preview countdown holds the frozen clock and clue actions until the round 
 });
 
 test('disconnect and reset restore the connection while removed listeners stay removed', async () => {
-    const connection = new PreviewConnection();
+    const connection = new PreviewConnection(songs);
     const events = [];
     const listener = () => events.push('state');
     connection.on('gameState', listener);

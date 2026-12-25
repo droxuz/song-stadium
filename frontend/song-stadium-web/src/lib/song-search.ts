@@ -10,7 +10,7 @@ export function normalizeSearch(value: string): string {
 }
 
 // Exact title, title prefix, then token matches. No network or fuzzy guessing.
-export function searchSongs(songs: SongOption[], query: string, limit = 8): SongOption[] {
+export function searchSongs(songs: SongOption[], query: string): SongOption[] {
     const normalized = normalizeSearch(query);
     if (!normalized) return [];
     const tokens = normalized.split(/\s+/);
@@ -22,5 +22,5 @@ export function searchSongs(songs: SongOption[], query: string, limit = 8): Song
         return { song, rank };
     }).filter(result => result.rank < 4)
         .sort((a, b) => a.rank - b.rank || a.song.title.localeCompare(b.song.title))
-        .slice(0, limit).map(result => result.song);
+        .map(result => result.song);
 }

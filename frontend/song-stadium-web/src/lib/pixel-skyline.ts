@@ -1,6 +1,7 @@
 /**
  * 16-bit style Toronto skyline renderer.
  *
+ * One scene, two palettes: a clear afternoon ("day") and the original "sunset".
  * Everything is drawn procedurally into a low-resolution canvas (SCENE_H rows tall,
  * width follows the container's aspect ratio) and scaled up with
  * `image-rendering: pixelated`. No image assets needed.
@@ -12,8 +13,13 @@
 
 type RGB = [number, number, number];
 
+export type SkylineTime = "day" | "sunset";
+
 interface Palette {
   sky: string[]; // top -> horizon
+  sunLeft: number; // sun's distance left of the CN Tower, as a fraction of scene width
+  sunY: number;
+  sunSetting: boolean; // striped retro sun, with the buildings dipping beneath it
   bodyCore: string;
   bodyRing: string;
   starCount: number;
@@ -47,12 +53,15 @@ interface Palette {
   bird: string;
 }
 
-const PALETTE: Palette = {
+const SUNSET: Palette = {
   sky: [
     "#1d1b4f", "#28245f", "#352b70", "#45327f", "#583a8c", "#6c4095",
     "#83479b", "#9c4f9c", "#b6579a", "#cd6194", "#e06e8b", "#ee8082",
     "#f6967b", "#fbae74", "#fdc874", "#fee08e",
   ],
+  sunLeft: 0.27,
+  sunY: 96,
+  sunSetting: true,
   bodyCore: "#fff4c2",
   bodyRing: "#ffd98a",
   starCount: 22,
@@ -85,6 +94,52 @@ const PALETTE: Palette = {
   ferryHull: "#1c1436",
   bird: "#2a1d48",
 };
+
+// Every tone behind the UI stays at mid lightness or above, so the navy game panels always
+// read as the darkest thing on screen. Distance fades toward the sky.
+const DAY: Palette = {
+  sky: [
+    "#3f9be3", "#48a1e6", "#51a7e8", "#5baeea", "#65b4ec", "#6fbaee",
+    "#7ac0f0", "#85c7f1", "#91cdf3", "#9dd3f4", "#a9d9f5", "#b5dff6",
+    "#c1e5f7", "#cdeaf8", "#d9f0f9", "#e6f5fa",
+  ],
+  sunLeft: 0.42,
+  sunY: 42,
+  sunSetting: false,
+  bodyCore: "#fffbe0",
+  bodyRing: "#ffe680",
+  starCount: 0,
+  starTop: 0,
+  star: ["#ffffff", "#ffffff"],
+  far: "#a9cfe8",
+  mid: "#79a9cd",
+  near: "#5a8db5",
+  rimMid: "#b4d6ec",
+  rimNear: "#86b4d4",
+  windows: ["#a5cde6", "#c9e6f5", "#94bfdc", "#e4f4fb"],
+  windowChance: 0.42,
+  dome: ["#b3c7d8", "#e6eff5", "#ffffff"],
+  domeBase: "#93abc0",
+  domeSign: "#1f66c2",
+  towerShaft: "#c3ced9",
+  towerEdge: "#ffffff",
+  podRing: ["#c8324a", "#ff5a6e"],
+  antennaTop: "#e8283f",
+  cloud: ["#ffffff", "#f1f8fc", "#c6dfee"],
+  cloudAlpha: 1,
+  waterBase: "#3f95cc",
+  waterTint: "#2f86c2",
+  tintMin: 0.35,
+  tintMax: 0.7,
+  sparkle: ["#ffffff", "#b5e2f7"],
+  shoreLight: "#e4f4fb",
+  ferryLight: "#4f86b0",
+  ferryBody: "#ffffff",
+  ferryHull: "#d8343f",
+  bird: "#3f6f9c",
+};
+
+const PALETTES: Record<SkylineTime, Palette> = { day: DAY, sunset: SUNSET };
 
 /** Scene height in art pixels. Width is derived from the container aspect ratio. */
 export const SCENE_H = 200;
@@ -151,8 +206,7 @@ interface World {
 // World generation
 // ---------------------------------------------------------------------------
 
-function buildWorld(W: number, seed: number): World {
-  const pal = PALETTE;
+function buildWorld(W: number, seed: number, pal: Palette): World {
   const rng = mulberry32(seed);
   const ri = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
 
@@ -161,7 +215,7 @@ function buildWorld(W: number, seed: number): World {
   const domeR = 22;
   const downtownStart = towerX + 8;
   const downtownEnd = Math.min(W - 10, towerX + Math.max(110, Math.round(W * 0.32)));
-  const body = { x: Math.max(30, Math.round(towerX - W * 0.27)), y: HZ - 44, r: 13 };
+  const body = { x: Math.max(30, Math.round(towerX - W * pal.sunLeft)), y: pal.sunY, r: 13 };
 
   const skyline = makeCanvas(W, HZ);
   const g = skyline.getContext("2d")!;
@@ -178,7 +232,7 @@ function buildWorld(W: number, seed: number): World {
 
   const heightFor = (layer: Layer, x: number): number => {
     // Dip the skyline under the setting sun so it peeks through
-    const sunGap = Math.max(0, 1 - Math.abs(x - body.x) / 24);
+    const sunGap = pal.sunSetting ? Math.max(0, 1 - Math.abs(x - body.x) / 24) : 0;
     if (sunGap > 0 && layer !== "near") return Math.round(heightFor2(layer, x) * (1 - sunGap * 0.55));
     return heightFor2(layer, x);
   };
@@ -470,7 +524,7 @@ const FERRY = [
 ];
 
 function drawSky(w: World, t: number) {
-  const { W, skyRgb, angle, dist, body } = w;
+  const { W, pal, skyRgb, angle, dist, body } = w;
   const data = w.skyImage.data;
   const n = skyRgb.length - 1;
   const rayCount = 11;
@@ -485,7 +539,7 @@ function drawSky(w: World, t: number) {
       let rgb: RGB;
       if (d <= body.r) {
         // Retro stripes through the lower half of the sun
-        if (y > body.y + 3 && (y - body.y) % 4 === 0) {
+        if (pal.sunSetting && y > body.y + 3 && (y - body.y) % 4 === 0) {
           rgb = skyRgb[n];
         } else {
           rgb = w.bodyCoreRgb;
@@ -675,9 +729,10 @@ export interface SkylineRenderer {
 
 export function createSkylineRenderer(
   canvas: HTMLCanvasElement,
-  options: { seed?: number } = {},
+  options: { seed?: number; time?: SkylineTime } = {},
 ): SkylineRenderer {
   const seed = options.seed ?? 416;
+  const pal = PALETTES[options.time ?? "day"];
   const ctx = canvas.getContext("2d")!;
   let world: World | null = null;
 
@@ -689,7 +744,7 @@ export function createSkylineRenderer(
       canvas.width = W;
       canvas.height = SCENE_H;
       ctx.imageSmoothingEnabled = false;
-      world = buildWorld(W, seed);
+      world = buildWorld(W, seed, pal);
     },
     render(t) {
       if (world) renderFrame(ctx, world, t);
