@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import type { Mood } from "@/lib/avatar";
 import { AvatarSprite } from "./AvatarSprite";
+import { Barge } from "./Barge";
 
-/** The dock where both players stand. You are always on the left, your opponent on the right. */
+/** The barge where both players stand. You are always on the left, your opponent on the right. */
 export function Stage({ me, opponent, children }: { me: ReactNode; opponent?: ReactNode; children: ReactNode }) {
     return <div className="lr-stage">
+        <Barge />
         <div className="lr-stage-side">{me}</div>
         <div className="lr-stage-centre">{children}</div>
         <div className="lr-stage-side">{opponent}</div>

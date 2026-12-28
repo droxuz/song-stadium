@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { avatarCode, randomAvatar } from "@/lib/avatar";
 import { Stage, StagePlayer } from "./Stage";
 
-/** Your avatar waits on the dock while silhouettes flick past, until the opponent steps out. */
+/** Your avatar waits on the barge while silhouettes flick past, until the opponent steps out. */
 export function MatchScreen({ code, opponentCode, onCancel }: {
     code: string | null;
     /** Null while still searching. */
