@@ -24,6 +24,7 @@ const OPEN_EYES: Rect[] = [
 ];
 const HAIRLINE: Rect[] = [[6, 6, 12, 3, "hair"], [5, 8, 14, 2, "hair"], [5, 10, 1, 2, "hair"], [18, 10, 1, 2, "hair"]];
 
+// [x,y,w,h] []
 export const AVATAR_PARTS = {
     skin: [
         { name: "Porcelain", colors: ["#ffdcc2", "#e8b296"] },
@@ -84,6 +85,11 @@ export const AVATAR_PARTS = {
     ],
 } satisfies Record<string, ColorOption[] | ShapeOption[]>;
 
+const AfroAlt: ShapeOption = {
+    name: "AfroAlt", behind: [[4, 9, 16, 7, "hair"], [3, 10, 18, 6, "hair"], [2, 11, 20, 4, "hair"], [2, 14, 20, 1, "hairShade"], [3, 15, 18, 1, "hairShade"]],
+    front: [[5, 9, 14, 1, "hair"]],
+};
+
 export type AvatarPart = keyof typeof AVATAR_PARTS;
 export type Avatar = Record<AvatarPart, number>;
 /** Overrides the chosen face: how the player just did. */
@@ -123,13 +129,24 @@ export function randomAvatar(): Avatar {
         [part, Math.floor(Math.random() * AVATAR_PARTS[part].length)])) as Avatar;
 }
 
+function hairShaping(avatar: Avatar): ShapeOption {
+    const hair = AVATAR_PARTS.hair[avatar.hair]
+    const clipping = hair.name === "Afro" && ["Toque", "Cap"].includes(AVATAR_PARTS.gear[avatar.gear].name); 
+    if (clipping){
+        return AfroAlt
+    }
+    else{
+        return hair
+    }
+}
+
 /** Paints the avatar's layers back to front and outlines the result. */
 export function drawAvatar(avatar: Avatar, mood?: Mood): AvatarRun[] {
     const [skin, skinShade] = AVATAR_PARTS.skin[avatar.skin].colors;
     const [hair, hairShade] = AVATAR_PARTS.hairColor[avatar.hairColor].colors;
     const [top, topShade] = AVATAR_PARTS.topColor[avatar.topColor].colors;
     const tones: Record<Tone, string> = { ...FIXED_TONES, skin, skinShade, hair, hairShade, top, topShade };
-    const hairShape: ShapeOption = AVATAR_PARTS.hair[avatar.hair];
+    const hairShape = hairShaping(avatar);
     const layers: Rect[][] = [
         hairShape.behind ?? [], LEGS_AND_TORSO, AVATAR_PARTS.top[avatar.top].front, HEAD,
         mood ? MOOD_FACES[mood] : AVATAR_PARTS.face[avatar.face].front, hairShape.front, AVATAR_PARTS.gear[avatar.gear].front,

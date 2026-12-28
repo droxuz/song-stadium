@@ -26,3 +26,16 @@ test('every avatar option draws inside the sprite and looks different from its s
         assert.equal(new Set(drawings.map(drawing => JSON.stringify(drawing))).size, options.length, part);
     }
 });
+
+test('an afro never shows above the brim of a toque or cap', () => {
+    const indexOf = (part, name) => AVATAR_PARTS[part].findIndex(option => option.name === name);
+    const hairColors = AVATAR_PARTS.hairColor[0].colors;
+    const hairRows = gear => drawAvatar({ ...parseAvatar(undefined), hair: indexOf('hair', 'Afro'), gear: indexOf('gear', gear) })
+        .filter(run => hairColors.includes(run.fill)).map(run => run.y);
+
+    for (const hat of ['Toque', 'Cap']) {
+        assert.ok(hairRows(hat).length > 0, `${hat} hides the hair completely`);
+        assert.ok(Math.min(...hairRows(hat)) >= 9, `hair clips through the ${hat}`);
+    }
+    for (const gear of ['None', 'Headphones', 'Shades', 'Glasses']) assert.equal(Math.min(...hairRows(gear)), 1, gear);
+});

@@ -60,7 +60,7 @@ const SUNSET: Palette = {
     "#f6967b", "#fbae74", "#fdc874", "#fee08e",
   ],
   sunLeft: 0.27,
-  sunY: 96,
+  sunY: 131,
   sunSetting: true,
   bodyCore: "#fff4c2",
   bodyRing: "#ffd98a",
@@ -104,7 +104,7 @@ const DAY: Palette = {
     "#c1e5f7", "#cdeaf8", "#d9f0f9", "#e6f5fa",
   ],
   sunLeft: 0.42,
-  sunY: 42,
+  sunY: 52,
   sunSetting: false,
   bodyCore: "#fffbe0",
   bodyRing: "#ffe680",
@@ -142,8 +142,8 @@ const DAY: Palette = {
 const PALETTES: Record<SkylineTime, Palette> = { day: DAY, sunset: SUNSET };
 
 /** Scene height in art pixels. Width is derived from the container aspect ratio. */
-export const SCENE_H = 200;
-const HZ = 140; // horizon / waterline row
+export const SCENE_H = 325;
+const HZ = 175; // horizon / waterline row
 const WATER_H = SCENE_H - HZ;
 const REFLECT_K = 1.55; // how many sky rows each water row covers
 
@@ -334,7 +334,7 @@ function buildWorld(W: number, seed: number, pal: Palette): World {
 
   // --- CN Tower -----------------------------------------------------------
   const podY = HZ - 86; // main pod centre row
-  const antennaTopY = 14;
+  const antennaTopY = HZ - 126;
   // Shaft (tapering legs)
   for (let y = podY + 5; y < HZ; y++) {
     const t = (y - (podY + 5)) / (HZ - (podY + 5));
@@ -411,7 +411,7 @@ function buildWorld(W: number, seed: number, pal: Palette): World {
     clouds.push({
       sprite: makeCloudSprite(cw, ch, pal, rng),
       x: rng() * (W + 60),
-      y: ri(14, 78),
+      y: ri(18, 98),
       speed: 0.6 + rng() * 1.6,
     });
   }
@@ -602,7 +602,7 @@ function renderFrame(ctx: CanvasRenderingContext2D, w: World, t: number) {
   const flockT = t % 28;
   if (flockT < 16) {
     const fx = -12 + (flockT / 16) * (W + 24);
-    const fy = 44 + Math.sin(t * 0.7) * 4;
+    const fy = 55 + Math.sin(t * 0.7) * 4;
     const flock = [[0, 0], [-7, 4], [-6, -5], [-14, 7], [-13, -2]];
     g.fillStyle = pal.bird;
     flock.forEach(([ox, oy], i) => {
