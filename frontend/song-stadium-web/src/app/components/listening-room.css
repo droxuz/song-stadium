@@ -167,8 +167,6 @@
 /* The halves overlap by a pixel so no seam shows between them. */
 .lr-barge > svg { position: absolute; top: 0; left: 0; width: calc(50% + 1px); height: 100%; }
 .lr-barge > svg:last-child { left: auto; right: 0; transform: scaleX(-1); }
-/* The barge and both players share one bob, so their feet stay on the deck. */
-.lr-barge, .lr-stage-side { animation: lr-bob 4s steps(3) infinite; }
 .lr-cone-pulse { opacity: 0; animation: lr-pulse 1.6s steps(1) infinite; }
 .lr-ripples { animation: lr-ripple 3.2s steps(8) infinite; }
 .lr-stage-side { display: flex; justify-content: center; }
@@ -282,7 +280,6 @@
     25%, 75% { transform: translateX(-6px); }
     50% { transform: translateX(6px); }
 }
-@keyframes lr-bob { 50% { transform: translateY(3px); } }
 @keyframes lr-pulse { 50% { opacity: 1; } }
 /* In art pixels: one repeat of the ripple pattern. */
 @keyframes lr-ripple { to { transform: translateX(-16px); } }

@@ -50,10 +50,8 @@ function parseCssConfig() {
     const narrowDeckRows = Number(narrowBargeRule.match(/--lr-deck-rows:\s*(\d+);/)?.[1]);
     const narrowAvatarWidth = Number(css.match(/@media \(max-width: 860px\) \{[\s\S]*?\.lr-stage-avatar \{ width: (\d+)px; \}/)?.[1]);
 
-    const bobRule = css.match(/\.lr-barge, \.lr-stage-side \{ animation: lr-bob ([\d.]+)s steps\((\d+)\) infinite; \}/);
     const pulseRule = css.match(/\.lr-cone-pulse \{ opacity: 0; animation: lr-pulse ([\d.]+)s steps\((\d+)\) infinite; \}/);
     const rippleRule = css.match(/\.lr-ripples \{ animation: lr-ripple ([\d.]+)s steps\((\d+)\) infinite; \}/);
-    const bobPx = Number(css.match(/@keyframes lr-bob \{ 50% \{ transform: translateY\(([\d.]+)px\); \} \}/)?.[1]);
     const rippleShift = Number(css.match(/@keyframes lr-ripple \{ to \{ transform: translateX\(-(\d+)px\); \} \}/)?.[1]);
 
     return {
@@ -62,7 +60,7 @@ function parseCssConfig() {
         desktopDeckRows, narrowDeckRows,
         maxBargeWidth, bargeViewportMargin,
         heightExpr, rowsBelowDeck, narrowAvatarWidth,
-        bobRule, pulseRule, rippleRule, bobPx, rippleShift,
+        pulseRule, rippleRule, rippleShift,
     };
 }
 
@@ -133,15 +131,21 @@ test('Barge markup defines one aria-hidden barge with two crispEdges SVG halves,
     assert.match(homeTsx, /queue\.status === 'queued' \|\| queue\.status === 'matched'[\s\S]*?<MatchScreen/);
 });
 
-test('CSS defines exactly three steps()+infinite barge animations, keeps centre still, and honours reduced motion', () => {
+test('CSS animates only the cone pulse and ripples, keeps barge, speakers, players and centre still, and honours reduced motion', () => {
     const cfg = parseCssConfig();
-    assert.ok(cfg.bobRule, 'lr-bob uses steps() and infinite');
     assert.ok(cfg.pulseRule, 'lr-pulse uses steps() and infinite');
     assert.ok(cfg.rippleRule, 'lr-ripple uses steps() and infinite');
-    const bobDuration = Number(cfg.bobRule[1]);
-    assert.ok(bobDuration >= 3 && bobDuration <= 5, 'bob duration is 3-5s');
-    assert.ok(cfg.bobPx > 0 && cfg.bobPx <= 4, 'bob amplitude is >0 and <=4px');
     assert.match(css, /@keyframes lr-pulse \{ 50% \{ opacity: 1; \} \}/);
+
+    assert.doesNotMatch(css, /lr-bob/);
+    const animated = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, , body]) => /\banimation(-name)?:/.test(body))
+        .map(([, selector]) => selector.replace(/\/\*[\s\S]*?\*\//g, '').trim());
+    for (const still of ['lr-barge', 'lr-stage-side', 'lr-speaker', 'lr-cone']) {
+        assert.ok(!animated.some(selector => new RegExp(`\\.${still}(?![\\w-])`).test(selector)), `.${still} has no animation`);
+    }
+    const looping = animated.filter(selector => /\.lr-(barge|stage-side|speaker|cone|ripples)/.test(selector));
+    assert.deepEqual(looping, ['.lr-cone-pulse', '.lr-ripples'], 'exactly two looping barge animations');
 
     assert.match(cfg.bargeRule, /pointer-events:\s*none;/);
     assert.match(cfg.bargeRule, /z-index:\s*-1;/);
@@ -149,11 +153,11 @@ test('CSS defines exactly three steps()+infinite barge animations, keeps centre 
     assert.match(cfg.narrowBargeRule, /--lr-barge-width:\s*100%;/);
 
     const centreRule = css.match(/\n\.lr-stage-centre \{([^}]*)\}/)?.[1] ?? '';
-    assert.doesNotMatch(centreRule, /animation|lr-bob/);
+    assert.doesNotMatch(centreRule, /animation/);
     assert.match(centreRule, /z-index:\s*2;/);
 
     const avatarRule = css.match(/\n\.lr-stage-avatar \{([^}]*)\}/)?.[1] ?? '';
-    assert.doesNotMatch(avatarRule, /animation|lr-bob/);
+    assert.doesNotMatch(avatarRule, /animation/);
     assert.match(css, /\.lr-stage-player\[data-mood="happy"\] \.lr-stage-avatar \{ animation: lr-hop \.5s ease-out 3; \}/);
     assert.match(css, /\.lr-stage-player\[data-mood="sad"\] \.lr-stage-avatar \{ animation: lr-shake \.35s linear; \}/);
 
@@ -226,15 +230,15 @@ test('responsive barge geometry keeps square pixels, deck alignment, speaker cle
         const l = layoutAt(vw, vh);
         assert.ok(l.halfSvgW <= width * l.artPx, `${vw}x${vh}: square pixels`);
         assert.ok(l.bargeLeft >= 0 && l.bargeRight <= vw, `${vw}x${vh}: no horizontal overflow`);
-        assert.ok(l.deckRows * l.artPx - cfg.bobPx > 0, `${vw}x${vh}: deck stays visible above console during bob`);
+        assert.ok(l.deckRows * l.artPx > 0, `${vw}x${vh}: deck stays visible above console`);
         const uncovered = Math.min(l.speakerRight, l.leftAvatarLeft) - l.speakerLeft;
         assert.ok(uncovered >= l.speakerW / 2, `${vw}x${vh}: speaker visible beside avatar`);
     }
 
-    // Short viewport (1280x600): hull bottom at max bob stays above .lr-notice (bottom: 10vh, ~37px tall).
+    // Short viewport (1280x600): hull bottom stays above .lr-notice (bottom: 10vh, ~37px tall).
     const short = layoutAt(1280, 600);
-    const hullBelowStageMax = (cfg.rowsBelowDeck - short.deckRows) * short.artPx + cfg.bobPx;
-    const bargeBottomFromViewportBottom = 0.24 * 600 - hullBelowStageMax;
+    const hullBelowStage = (cfg.rowsBelowDeck - short.deckRows) * short.artPx;
+    const bargeBottomFromViewportBottom = 0.24 * 600 - hullBelowStage;
     const noticeTopFromViewportBottom = 0.10 * 600 + 37;
     assert.ok(bargeBottomFromViewportBottom >= noticeTopFromViewportBottom, '1280x600: hull clears .lr-notice');
 });
