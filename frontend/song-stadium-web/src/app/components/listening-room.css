@@ -49,7 +49,7 @@
 /* The full stop is the CN Tower's red beacon. */
 .lr-wordmark > span { color: #ff5a6e; animation: lr-beacon 2.4s steps(1) infinite; }
 
-/* In game: the sign shrinks into the corner and everything else happens on the dock. */
+/* In game: the sign shrinks into the corner and everything else happens on the barge. */
 .listening-room.lr-in-game { padding: 0 28px; }
 .lr-in-game .lr-nav { position: absolute; top: 28px; left: 28px; padding: 0; z-index: 2; }
 .lr-in-game .lr-wordmark { --edge: 2px; font-size: 14px; }
@@ -157,10 +157,20 @@
 .lr-volume input::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--lr-sky); }
 .lr-volume input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--lr-frame); box-shadow: 0 0 0 2px var(--lr-sky); }
 
-/* ── Stage: both players on a dock along the lake, you on the left ─────── */
+/* ── Stage: both players on a barge on the lake, you on the left ───────── */
 .lr-stage { position: relative; z-index: 1; width: min(1160px, 100%); margin: auto auto 24vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); align-items: end; gap: 24px; }
-.lr-stage::after { content: ""; position: absolute; z-index: -1; top: calc(100% - 4px); left: 50%; width: 100vw; height: 40px; transform: translateX(-50%);
-    background: linear-gradient(#ffe3b3 0 3px, #dba566 3px 7px, #a9703f 7px 18px, transparent 18px), repeating-linear-gradient(90deg, #6b4628 0 14px, transparent 14px 120px); }
+/* Barge.tsx draws 66 rows, the last 20 from the deck's top edge down. --lr-art-px is one art pixel, a whole
+   number near the skyline's (100vh / 325). --lr-deck-rows is how much deck shows above the players' soles. */
+.lr-barge { --lr-art-px: 3px; --lr-deck-rows: 1; --lr-barge-width: min(1240px, 100vw - 40px);
+    position: absolute; z-index: -1; grid-row: 1 / 2; bottom: calc((var(--lr-deck-rows) - 20) * var(--lr-art-px)); left: calc((100% - var(--lr-barge-width)) / 2);
+    width: var(--lr-barge-width); height: calc(66 * var(--lr-art-px)); pointer-events: none; }
+/* The halves overlap by a pixel so no seam shows between them. */
+.lr-barge > svg { position: absolute; top: 0; left: 0; width: calc(50% + 1px); height: 100%; }
+.lr-barge > svg:last-child { left: auto; right: 0; transform: scaleX(-1); }
+/* The barge and both players share one bob, so their feet stay on the deck. */
+.lr-barge, .lr-stage-side { animation: lr-bob 4s steps(3) infinite; }
+.lr-cone-pulse { opacity: 0; animation: lr-pulse 1.6s steps(1) infinite; }
+.lr-ripples { animation: lr-ripple 3.2s steps(8) infinite; }
 .lr-stage-side { display: flex; justify-content: center; }
 .lr-stage-centre { position: relative; z-index: 2; }
 .lr-stage-player { position: relative; display: grid; justify-items: center; text-align: center; }
@@ -272,6 +282,10 @@
     25%, 75% { transform: translateX(-6px); }
     50% { transform: translateX(6px); }
 }
+@keyframes lr-bob { 50% { transform: translateY(3px); } }
+@keyframes lr-pulse { 50% { opacity: 1; } }
+/* In art pixels: one repeat of the ripple pattern. */
+@keyframes lr-ripple { to { transform: translateX(-16px); } }
 @keyframes lr-bars { to { transform: scaleY(1); } }
 @keyframes lr-loading { to { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) {
@@ -282,7 +296,14 @@
 @media (max-width: 1050px) {
     .lr-stage { gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr); }
 }
-/* Narrow: the console becomes the ground both players stand on. */
+/* Follow the skyline's pixel size. The smaller hull also stays clear of .lr-notice on short screens. */
+@media (max-height: 760px) {
+    .lr-barge { --lr-art-px: 2px; }
+}
+@media (min-width: 1400px) and (min-height: 1200px) {
+    .lr-barge { --lr-art-px: 4px; }
+}
+/* Narrow: the console covers the hull, leaving the deck and speakers at the players' feet. */
 @media (max-width: 860px) {
     .listening-room, .listening-room.lr-in-game { padding: 0 20px; }
     .lr-nav { padding: 72px 0 24px; }
@@ -293,7 +314,7 @@
     .lr-stage-avatar { width: 100px; }
     .lr-stage-score { font-size: 18px; }
     .lr-stage-centre { grid-row: 2; grid-column: 1 / -1; }
-    .lr-stage::after { display: none; }
+    .lr-barge { --lr-deck-rows: 4; --lr-barge-width: 100%; }
     .lr-stage-centre > .lr-panel { width: 100%; margin: 0; }
     .lr-console { padding: 16px; }
     .lr-hud .lr-volume { width: 104px; }
