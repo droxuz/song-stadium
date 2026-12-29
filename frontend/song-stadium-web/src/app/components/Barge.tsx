@@ -9,70 +9,54 @@ const WIDTH = 320;
 const HEIGHT = 66;
 const RIPPLE = 16; // the lr-ripple keyframes move by one of these
 
-// Colours come from the DAY palette in pixel-skyline.ts, plus the two wood tones of the deck.
-const SPEAKER: Rect[] = [
-    [2, 0, 26, 46, "#e6eff5"],
-    [3, 1, 24, 16, "#5a8db5"], [5, 3, 20, 12, "#3f6f9c"],
-    [3, 18, 24, 27, "#5a8db5"], [5, 20, 20, 23, "#3f6f9c"],
-];
+// Every material runs from light at the top to dark at the bottom. Nothing is lit from the side,
+// because the right half is mirrored. The main colours match the DAY palette in pixel-skyline.ts.
 const HULL: Rect[] = [
-    // Deck: lit top edge, then planks.
-    [0, 46, WIDTH, 1, "#ffe3b3"], [0, 47, WIDTH, 3, "#dba566"],
-    ...repeat(14, x => [x + 13, 47, 1, 3, "#ffe3b3"]),
+    // Deck: lit top edge, then planks. The detail covers two planks, so neighbours differ.
+    [0, 46, WIDTH, 1, "#ffe3b3"], [0, 47, WIDTH, 3, "#dba566"], [0, 49, WIDTH, 1, "#c48a4c"],
+    ...repeat(28, x => [
+        [x + 1, 47, 4, 1, "#eebd80"], [x + 7, 47, 5, 1, "#eebd80"], [x + 3, 48, 6, 1, "#c48a4c"], [x + 5, 49, 4, 1, "#b0763c"],
+        [x + 15, 47, 8, 1, "#eebd80"], [x + 17, 48, 3, 1, "#c48a4c"], [x + 22, 48, 4, 1, "#c48a4c"], [x + 19, 49, 6, 1, "#b0763c"],
+        [x + 13, 47, 1, 3, "#8f5a2c"], [x + 27, 47, 1, 3, "#8f5a2c"],
+    ]),
     // White topsides in the deck's shade, over a red hull that narrows toward the water.
-    [1, 50, WIDTH, 1, "#c6dfee"], [1, 51, WIDTH, 2, "#ffffff"], [2, 53, WIDTH, 2, "#ffffff"], [3, 55, WIDTH, 1, "#ffffff"],
-    [3, 56, WIDTH, 2, "#d8343f"], [4, 58, WIDTH, 2, "#d8343f"], [5, 60, WIDTH, 1, "#d8343f"], [6, 61, WIDTH, 1, "#c8324a"],
-    // Portholes.
-    ...repeat(16, x => [x + 12, 52, 3, 3, "#3f6f9c"]),
-    // Waterline.
-    [2, 62, WIDTH, 1, "#b5e2f7"],
+    [1, 50, WIDTH, 1, "#8fb3cc"], [1, 51, WIDTH, 1, "#dbe9f3"], [1, 52, WIDTH, 1, "#ffffff"],
+    [2, 53, WIDTH, 1, "#ffffff"], [2, 54, WIDTH, 1, "#e6f0f7"], [3, 55, WIDTH, 1, "#c6dfee"],
+    [3, 56, WIDTH, 1, "#ee5a5f"], [3, 57, WIDTH, 1, "#d8343f"], [4, 58, WIDTH, 1, "#c62d3c"],
+    [4, 59, WIDTH, 1, "#b32636"], [5, 60, WIDTH, 1, "#9e2031"], [6, 61, WIDTH, 1, "#8c1c2c"],
+    ...repeat(16, x => [
+        // Plate seam with a rivet on each side.
+        [x + 5, 51, 1, 4, "#c6dfee"], [x + 3, 52, 1, 1, "#c6dfee"], [x + 7, 52, 1, 1, "#c6dfee"], [x + 5, 57, 1, 4, "#9e2031"],
+        // Broken edges between the reds.
+        [x + 8, 58, 5, 1, "#d8343f"], [x + 10, 59, 4, 1, "#c62d3c"], [x + 7, 60, 5, 1, "#b32636"], [x + 9, 61, 6, 1, "#9e2031"],
+        // Porthole: steel frame, glass and a glint.
+        [x + 12, 51, 3, 1, "#b4cfe0"], [x + 11, 52, 5, 3, "#8fb3cc"], [x + 12, 55, 3, 1, "#6f93b0"],
+        [x + 12, 52, 3, 3, "#3f6f9c"], [x + 12, 54, 3, 1, "#6fa3c8"], [x + 13, 52, 1, 1, "#ffffff"],
+    ]),
+    // Waterline: foam, then the hull's reflection.
+    [2, 62, WIDTH, 1, "#b5e2f7"], [4, 63, WIDTH, 1, "#2f7cb3"], [7, 64, WIDTH, 1, "#3a8ac0"],
 ];
-const RIPPLES: Rect[] = [
-    ...repeat(RIPPLE, x => [x, 62, 6, 1, "#ffffff"]),
-    ...repeat(RIPPLE, x => [x + 8, 63, 7, 1, "#b5e2f7"]),
-    ...repeat(RIPPLE, x => [x + 3, 65, 4, 1, "#b5e2f7"]),
-];
+const RIPPLES: Rect[] = repeat(RIPPLE, x => [
+    [x, 62, 6, 1, "#ffffff"], [x + 9, 62, 3, 1, "#dff3fc"],
+    [x + 8, 63, 7, 1, "#b5e2f7"], [x + 10, 63, 3, 1, "#ffffff"], [x + 2, 63, 4, 1, "#7fc4e8"],
+    [x + 5, 64, 6, 1, "#7fc4e8"],
+    [x + 3, 65, 4, 1, "#b5e2f7"], [x + 11, 65, 3, 1, "#7fc4e8"],
+]);
 
 /** Repeats a detail along the barge, with one spare past the end for the ripples to move into. */
-function repeat(step: number, draw: (x: number) => Rect): Rect[] {
-    return Array.from({ length: Math.ceil(WIDTH / step) + 1 }, (_, i) => draw(i * step));
+function repeat(step: number, draw: (x: number) => Rect[]): Rect[] {
+    return Array.from({ length: Math.ceil(WIDTH / step) + 1 }, (_, i) => draw(i * step)).flat();
 }
 
 function Rects({ rects }: { rects: Rect[] }) {
-    return rects.map(([x, y, width, height, fill]) =>
-        <rect key={`${x}:${y}`} x={x} y={y} width={width} height={height} fill={fill} />);
-}
-
-/** A pixel circle on the speaker's centre line. */
-function Disc({ y, r, fill }: { y: number; r: number; fill: string }) {
-    return Array.from({ length: r * 2 }, (_, row) => {
-        const half = Math.round(Math.sqrt(r * r - (row - r + 0.5) ** 2));
-        return <rect key={row} x={15 - half} y={y - r + row} width={half * 2} height="1" fill={fill} />;
-    });
-}
-
-/** The pulse is a second frame drawn on top, so the cone's pixels never scale. */
-function Cone({ y, r, cap }: { y: number; r: number; cap: number }) {
-    return <g className="lr-cone">
-        <Disc y={y} r={r} fill="#b4d6ec" />
-        <Disc y={y} r={r - 1} fill="#5a8db5" />
-        <Disc y={y} r={cap} fill="#ffffff" />
-        <g className="lr-cone-pulse">
-            <Disc y={y} r={cap + 2} fill="#86b4d4" />
-            <Disc y={y} r={cap + 1} fill="#ffffff" />
-        </g>
-    </g>;
+    return rects.map(([x, y, width, height, fill], i) =>
+        <rect key={i} x={x} y={y} width={width} height={height} fill={fill} />);
 }
 
 function BargeHalf() {
     return <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMinYMin slice" shapeRendering="crispEdges">
         <Rects rects={HULL} />
         <g className="lr-ripples"><Rects rects={RIPPLES} /></g>
-        <g className="lr-speaker">
-            <Rects rects={SPEAKER} />
-            <Cone y={9} r={5} cap={1} />
-            <Cone y={31} r={9} cap={3} />
-        </g>
     </svg>;
 }
 

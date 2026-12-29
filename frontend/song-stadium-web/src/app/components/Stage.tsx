@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Mood } from "@/lib/avatar";
 import { AvatarSprite } from "./AvatarSprite";
 import { Barge } from "./Barge";
+import { DjBooth } from "./DjBooth";
 
 /** The barge where both players stand. You are always on the left, your opponent on the right. */
 export function Stage({ me, opponent, children }: { me: ReactNode; opponent?: ReactNode; children: ReactNode }) {
@@ -30,5 +31,6 @@ export function StagePlayer({ name, code, score, mood, shout, unknown = false }:
             {score !== undefined && <strong className="lr-stage-score" aria-label={`${score} points`}>{score.toLocaleString()}</strong>}
         </div>
         <div className="lr-stage-avatar">{code && <AvatarSprite code={code} mood={mood} />}</div>
+        <DjBooth />
     </section>;
 }
