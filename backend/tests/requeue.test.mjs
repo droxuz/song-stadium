@@ -173,7 +173,7 @@ test('finished players can queue and play again on the same sockets without canc
     failRelease = false;
 
     const found = [nextEvent(app.first, 'matchFound'), nextEvent(app.second, 'matchFound')];
-    await request(app.first, 'joinQueue', { avatar: '1-2-3-4-5-0-6' }, 'queueJoined');
+    await request(app.first, 'joinQueue', { avatar: '1-2-3-4-5-0-6-1' }, 'queueJoined');
     assert.equal(releases, 1);
     assert.equal(app.io.sockets.adapter.rooms.has(app.match.roomId), false);
     await request(app.first, 'joinQueue', undefined, 'queueError');
@@ -181,7 +181,7 @@ test('finished players can queue and play again on the same sockets without canc
     const [firstMatch, secondMatch] = await Promise.all(found);
     assert.equal(firstMatch.roomId, secondMatch.roomId);
     // Each player is sent the other's avatar; anything but an avatar code is dropped.
-    assert.equal(secondMatch.opponentAvatar, '1-2-3-4-5-0-6');
+    assert.equal(secondMatch.opponentAvatar, '1-2-3-4-5-0-6-1');
     assert.equal(firstMatch.opponentAvatar, undefined);
     assert.notEqual(firstMatch.roomId, app.match.roomId);
     assert.deepEqual(firstMatch.playerIDs, app.match.playerIDs);
@@ -191,7 +191,7 @@ test('finished players can queue and play again on the same sockets without canc
         assert.equal(view.roundNumber, 1);
         assert.equal(view.status, 'playing');
         assert.deepEqual(view.scores, { 'player-1': 0, 'player-2': 0 });
-        assert.equal(view.opponentAvatar, client === app.second ? '1-2-3-4-5-0-6' : undefined);
+        assert.equal(view.opponentAvatar, client === app.second ? '1-2-3-4-5-0-6-1' : undefined);
     }
     assert.ok((await request(app.first, 'submitGuess', {
         roomId: app.match.roomId, roundNumber: TOTAL_ROUNDS, songId: 'secret-song-2',

@@ -158,10 +158,11 @@ export function createQueueStore(
     };
 }
 
-// An avatar is an opaque code of option numbers, e.g. "2-1-0-0-3-1-4". Clients decide what it draws.
+// An avatar is an opaque code of option numbers, e.g. "2-1-0-0-3-1-4-1". Clients decide what it draws.
 function readAvatar(data: unknown): string | undefined {
     const avatar = (data as { avatar?: unknown } | null | undefined)?.avatar;
-    return typeof avatar === 'string' && /^\d{1,2}(-\d{1,2}){6}$/.test(avatar) ? avatar : undefined;
+    // Clients from before body types send seven numbers.
+    return typeof avatar === 'string' && /^\d{1,2}(-\d{1,2}){6,7}$/.test(avatar) ? avatar : undefined;
 }
 
 export function registerQueueHandlers(

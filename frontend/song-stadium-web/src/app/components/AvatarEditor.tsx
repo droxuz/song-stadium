@@ -6,7 +6,7 @@ import { saveAvatar } from "@/lib/use-avatar";
 import { AvatarSprite } from "./AvatarSprite";
 
 const TABS: { name: string; shape?: AvatarPart; color?: AvatarPart; crop?: "head" | "top" }[] = [
-    { name: "Skin", color: "skin" },
+    { name: "Body", shape: "body", color: "skin" },
     { name: "Hair", shape: "hair", color: "hairColor", crop: "head" },
     { name: "Face", shape: "face", crop: "head" },
     { name: "Gear", shape: "gear", crop: "head" },
@@ -44,6 +44,7 @@ export function AvatarEditor({ code, onClose }: { code: string; onClose: () => v
                         onClick={() => pick(tab.shape!, index)}>
                         {/* Bare head, so gear never hides the hair or face being picked. */}
                         <AvatarSprite code={avatarCode({ ...avatar, gear: 0, [tab.shape!]: index })} crop={tab.crop} />
+                        {tab.shape === "body" && name}
                     </button>)}
                 </div>}
                 {tab.color && <div className="lr-editor-colors" role="group" aria-label={`${tab.name} colour`}>

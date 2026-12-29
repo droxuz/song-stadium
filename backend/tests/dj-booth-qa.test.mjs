@@ -240,7 +240,7 @@ test('DjBooth dark area, backdrop contrast, and edge contrast against dark avata
     }
 
     // Light grey top edges stay visually distinct from dark avatar tops and dark equipment bodies.
-    const blackTopHex = avatarTs.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})"(?:, "#[0-9a-f]{6}"){3}\] \}/)?.[1];
+    const blackTopHex = avatarTs.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})"(?:, "#[0-9a-f]{6}"){5}\] \}/)?.[1];
     assert.ok(blackTopHex, 'Black avatar top colour found');
     const tableEdge = table.find(r => r.y === Math.min(...table.map(t => t.y)) && r.w === 58 && r.h === 1)?.fill;
     const deckEdge = deck.find(r => r.y === Math.min(...deck.map(d => d.y)) && r.h === 1)?.fill;
@@ -315,7 +315,9 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
     const avatarClamp = playerRule.match(/--lr-avatar-width:\s*clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\);/)?.slice(1).map(Number);
     assert.ok(avatarClamp, 'desktop avatar clamp defined on .lr-stage-player');
     assert.match(avatarRule, /\bwidth:\s*var\(--lr-avatar-width\)\s*;/);
-    assert.match(avatarRule, /\baspect-ratio:\s*24\s*\/\s*34\s*;/);
+    assert.match(avatarRule, /\baspect-ratio:\s*48\s*\/\s*64\s*;/);
+    const avatarLift = Number(avatarRule.match(/\bmargin-bottom:\s*calc\(var\(--lr-avatar-width\) \* (\d+) \/ 48\);/)?.[1]);
+    assert.ok(avatarLift > 0, 'avatar lift parsed from CSS');
 
     const boothScale = boothRule.match(/\bwidth:\s*calc\(var\(--lr-avatar-width\) \* (\d+) \/ (\d+)\);/)?.slice(1).map(Number);
     const boothOffset = boothRule.match(/\bleft:\s*calc\(50% - var\(--lr-avatar-width\) \* (\d+) \/ (\d+)\);/)?.slice(1).map(Number);
@@ -367,20 +369,18 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         assert.ok(rightCenter - boothW / 2 >= stageLeft + stageW - sideW && rightCenter + boothW / 2 <= stageLeft + stageW, `${vw}x${vh}: right booth fits column`);
         assert.ok(leftCenter - boothW / 2 >= 0 && rightCenter + boothW / 2 <= vw, `${vw}x${vh}: booths fit viewport`);
 
-        const topRow = 68 - boothH / avatarPx;
-        assert.ok(topRow >= 42 && topRow <= 50, `${vw}x${vh}: top row ${topRow}`);
+        const topRow = 64 + avatarLift - boothH / avatarPx;
+        assert.ok(topRow >= 48 && topRow <= 54, `${vw}x${vh}: top row ${topRow}`);
 
-        // During a happy hop, pants top (avatar row 56, cols 15..32 with their outline) stays behind the booth.
-        for (let avatarCol = 15; avatarCol <= 32; avatarCol++) {
+        // The avatar is cut off below row 63. During a happy hop that edge (cols 1..46) stays behind the booth.
+        for (let avatarCol = 1; avatarCol <= 46; avatarCol++) {
             const coverRow = topRow + boothMinRowAtCol(avatarOffsetBoothPx + avatarCol);
-            const hoppedPantsRow = 56 - hopPx / avatarPx;
-            assert.ok(hoppedPantsRow >= coverRow, `${vw}x${vh}: hopped pants stay hidden at col ${avatarCol}`);
+            assert.ok(64 - hopPx / avatarPx >= coverRow, `${vw}x${vh}: hopped edge stays hidden at col ${avatarCol}`);
         }
 
-        // During a sad shake, shoes (avatar cols 13..34 with their outline) stay inside the booth horizontally.
+        // During a sad shake, both arms stay inside the booth horizontally.
         const shakeBoothPx = shakePx / avatarPx;
-        const leftShoePx = avatarOffsetBoothPx + 13 - shakeBoothPx;
-        const rightShoePx = avatarOffsetBoothPx + 35 + shakeBoothPx;
-        assert.ok(leftShoePx >= 0 && rightShoePx <= booth.width, `${vw}x${vh}: shaken shoes stay behind booth`);
+        assert.ok(avatarOffsetBoothPx + 1 - shakeBoothPx >= 0, `${vw}x${vh}: shaken left arm stays behind booth`);
+        assert.ok(avatarOffsetBoothPx + 47 + shakeBoothPx <= booth.width, `${vw}x${vh}: shaken right arm stays behind booth`);
     }
 });

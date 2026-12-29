@@ -174,12 +174,13 @@
 .lr-stage-plate { min-width: 96px; margin-bottom: 10px; padding: 8px 14px; background: var(--lr-board); border: 3px solid var(--lr-frame); border-radius: 12px; }
 .lr-stage-name { font-size: 15px; font-weight: 600; }
 .lr-stage-score { display: block; margin-top: 4px; font: 24px/1.3 var(--font-pixel), monospace; font-variant-numeric: tabular-nums; color: var(--lr-sun); }
-.lr-stage-avatar { width: var(--lr-avatar-width); aspect-ratio: 24 / 34; }
+/* The avatar ends at the elbows. It stands 12 of its pixels up, so the booth hides that edge even while it hops. */
+.lr-stage-avatar { width: var(--lr-avatar-width); aspect-ratio: 48 / 64; margin-bottom: calc(var(--lr-avatar-width) * 12 / 48); }
 /* DjBooth.tsx is 58 pixels wide, on a grid where the avatar is 48. It comes after the avatar, so it paints in front. */
 .lr-dj-booth { position: absolute; bottom: 0; left: calc(50% - var(--lr-avatar-width) * 58 / 96); width: calc(var(--lr-avatar-width) * 58 / 48); pointer-events: none; }
 .lr-stage-player[data-mood="happy"] .lr-stage-avatar { animation: lr-hop .5s ease-out 3; }
 .lr-stage-player[data-mood="sad"] .lr-stage-avatar { animation: lr-shake .35s linear; }
-.lr-stage-player[data-unknown] .lr-avatar rect { fill: var(--lr-board); }
+.lr-stage-player[data-unknown] .lr-avatar path { fill: var(--lr-board); }
 .lr-stage-player[data-unknown] .lr-avatar { filter: drop-shadow(3px 0 0 var(--lr-frame)) drop-shadow(-3px 0 0 var(--lr-frame)) drop-shadow(0 -3px 0 var(--lr-frame)); }
 .lr-shout { position: absolute; z-index: 2; bottom: calc(100% + 8px); padding: 8px 14px; border-radius: 12px; background: var(--lr-sun); color: var(--lr-board); box-shadow: 0 0 0 3px var(--lr-board); font-size: 18px; font-weight: 700; white-space: nowrap; animation: lr-pop .3s cubic-bezier(.2, 1.6, .4, 1) both; }
 .lr-shout::after { content: ""; position: absolute; top: 100%; left: calc(50% - 7px); border: 7px solid transparent; border-top-color: var(--lr-board); border-bottom-width: 0; margin-top: 2px; }
@@ -257,7 +258,7 @@
 .lr-editor-tabs button { padding: 8px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--lr-muted); }
 .lr-editor-tabs button[aria-pressed="true"] { background: var(--lr-raised); color: var(--lr-ink); }
 .lr-editor-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.lr-editor-shapes button { padding: 8px; border-radius: 14px; background: var(--lr-sky); }
+.lr-editor-shapes button { padding: 8px; border-radius: 14px; background: var(--lr-sky); color: var(--lr-board); font-size: 14px; font-weight: 600; }
 .lr-editor-shapes button:hover { background: var(--lr-sky-hover); }
 .lr-editor-colors { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; }
 .lr-editor-colors button { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px var(--lr-line); }

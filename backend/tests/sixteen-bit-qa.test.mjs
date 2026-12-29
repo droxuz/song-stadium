@@ -80,7 +80,7 @@ function parseBarge() {
 
 function assertValidRuns(runs, label) {
     assert.ok(runs.length > 0, `${label} renders pixels`);
-    assert.equal(Math.max(...runs.map(run => run.y)), AVATAR_HEIGHT - 1, `${label} stands on row 67`);
+    assert.equal(Math.max(...runs.map(run => run.y)), AVATAR_HEIGHT - 1, `${label} reaches row 63`);
     for (let i = 0; i < runs.length; i++) {
         const run = runs[i];
         assert.ok(run.x >= 0 && run.width > 0 && run.x + run.width <= AVATAR_WIDTH, `${label} horizontal bounds`);
@@ -95,18 +95,18 @@ function assertValidRuns(runs, label) {
     }
 }
 
-test('every colour option has four distinct 6-digit hex tones and AvatarEditor uses the base swatch', () => {
+test('every colour option has six distinct 6-digit hex tones and AvatarEditor uses the base swatch', () => {
     for (const part of ['skin', 'hairColor', 'topColor']) {
         for (const { name, colors } of AVATAR_PARTS[part]) {
-            assert.equal(colors.length, 4, `${part} ${name} has 4 tones`);
-            assert.equal(new Set(colors.map(c => c.toLowerCase())).size, 4, `${part} ${name} has 4 distinct tones`);
+            assert.equal(colors.length, 6, `${part} ${name} has 6 tones`);
+            assert.equal(new Set(colors.map(c => c.toLowerCase())).size, 6, `${part} ${name} has 6 distinct tones`);
             for (const hex of colors) assert.match(hex, /^#[0-9a-f]{6}$/i, `${part} ${name} valid hex ${hex}`);
         }
     }
     assert.match(avatarEditorTsx, /option\.colors\[0\]/, 'editor swatch uses the preserved base tone');
 });
 
-test('all four tones show across skin x face, hair x hairColor (except Bald), and top x topColor with no gear', () => {
+test('all six tones show across skin x face, hair x hairColor (except Bald), and top x topColor with no gear', () => {
     const base = parseAvatar(undefined);
     const hasAll = (avatar, colors, label) => {
         const fills = new Set(drawAvatar(avatar).map(run => run.fill));
@@ -133,7 +133,7 @@ test('all four tones show across skin x face, hair x hairColor (except Bald), an
     });
 });
 
-test('all hair x gear x mood combinations stay inside the 48x68 grid with valid runs and Afro stays clipped for every hair colour', () => {
+test('all hair x gear x mood combinations stay inside the 48x64 grid with valid runs and Afro stays clipped for every hair colour', () => {
     const base = parseAvatar(undefined);
     const afro = AVATAR_PARTS.hair.findIndex(opt => opt.name === 'Afro');
 
@@ -154,7 +154,7 @@ test('all hair x gear x mood combinations stay inside the 48x68 grid with valid 
                 .filter(run => colors.includes(run.fill))
                 .map(run => run.y);
             assert.ok(rows.length > 0, `Afro + ${gearName} hairColor=${hairColor} shows hair`);
-            assert.ok(Math.min(...rows) >= 18, `Afro + ${gearName} hairColor=${hairColor} never above row 18`);
+            assert.ok(Math.min(...rows) >= 14, `Afro + ${gearName} hairColor=${hairColor} never above row 14`);
         }
     }
 });
@@ -186,9 +186,10 @@ test('dark top, hair, and skin options stay well darker than the booth lit top e
     }
 });
 
-test('Long hair and Braids end above the deck and table front faces, and avatar proportions match 2x grid', () => {
+test('Long hair and Braids end above the deck and table front faces, and nothing is drawn below the elbows', () => {
     const booth = parseBooth();
-    const boothTopAvatarRow = AVATAR_HEIGHT - booth.height;
+    const lift = Number(listeningCss.match(/\.lr-stage-avatar \{[^}]*margin-bottom: calc\(var\(--lr-avatar-width\) \* (\d+) \/ 48\);/)?.[1]);
+    const boothTopAvatarRow = AVATAR_HEIGHT + lift - booth.height;
     const deckTopAvatarRow = boothTopAvatarRow + Math.min(...booth.deck.map(r => r.y));
     const tableTopAvatarRow = boothTopAvatarRow + Math.min(...booth.table.map(r => r.y));
     const base = parseAvatar(undefined);
@@ -204,13 +205,14 @@ test('Long hair and Braids end above the deck and table front faces, and avatar 
         assert.ok(Math.max(...rows) < tableTopAvatarRow, `${hairName} hair stays above table front (${tableTopAvatarRow})`);
     }
 
-    // Default Fade + Smile + None + Tee stands on row 67 with head top around row 11-12 and shoes at cols 13-34.
-    const runs = drawAvatar(base);
-    const lowestRow = Math.max(...runs.map(r => r.y));
-    const shoeRow = runs.filter(r => r.y === 65);
-    assert.equal(lowestRow, 67);
-    assert.equal(Math.min(...shoeRow.map(r => r.x)), 13);
-    assert.equal(Math.max(...shoeRow.map(r => r.x + r.width)), 35);
+    // The last row is the torso and both upper arms, cut off flat: no hands, legs or shoes.
+    for (let body = 0; body < AVATAR_PARTS.body.length; body++) {
+        const skin = AVATAR_PARTS.skin[0].colors;
+        const top = AVATAR_PARTS.topColor[0].colors;
+        const lastRow = drawAvatar({ ...base, body }).filter(run => run.y === AVATAR_HEIGHT - 1);
+        assert.ok(lastRow.every(run => [...skin, ...top].includes(run.fill)), 'only arms and top on the last row');
+        assert.ok(skin.includes(lastRow[0].fill) && skin.includes(lastRow.at(-1).fill), 'bare arms on both sides');
+    }
     assert.equal(avatarCode(parseAvatar(avatarCode(base))), avatarCode(base));
 });
 

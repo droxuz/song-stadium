@@ -52,7 +52,8 @@ function parseCssConfig() {
     const narrowAvatarWidth = Number(css.match(/@media \(max-width: 860px\) \{[\s\S]*?\.lr-stage-player \{ --lr-avatar-width: (\d+)px; \}/)?.[1]);
     const avatarClamp = css.match(/\n\.lr-stage-player \{ --lr-avatar-width: clamp\((\d+)px, (\d+)vw, (\d+)px\);/)?.slice(1).map(Number);
     assert.ok(avatarClamp, 'desktop avatar width clamp');
-    assert.match(css, /\n\.lr-stage-avatar \{ width: var\(--lr-avatar-width\); aspect-ratio: 24 \/ 34; \}/);
+    const avatarLift = Number(css.match(/\n\.lr-stage-avatar \{ width: var\(--lr-avatar-width\); aspect-ratio: 48 \/ 64; margin-bottom: calc\(var\(--lr-avatar-width\) \* (\d+) \/ 48\); \}/)?.[1]);
+    assert.ok(avatarLift > 0, 'avatar stands above the deck, behind its booth');
 
     const rippleRule = css.match(/\.lr-ripples \{ animation: lr-ripple ([\d.]+)s steps\((\d+)\) infinite; \}/);
     const rippleShift = Number(css.match(/@keyframes lr-ripple \{ to \{ transform: translateX\(-(\d+)px\); \} \}/)?.[1]);
@@ -62,7 +63,7 @@ function parseCssConfig() {
         desktopArtPx, shortArtPx, largeArtPx,
         desktopDeckRows, narrowDeckRows,
         maxBargeWidth, bargeViewportMargin,
-        heightExpr, rowsBelowDeck, narrowAvatarWidth, avatarClamp,
+        heightExpr, rowsBelowDeck, narrowAvatarWidth, avatarClamp, avatarLift,
         rippleRule, rippleShift,
     };
 }
@@ -341,11 +342,11 @@ test('responsive barge geometry keeps square pixels, deck alignment, booth place
         const ratio = l.boothW / l.avatarW;
         assert.ok(ratio >= 1.1 && ratio <= 1.25, `${vw}x${vh}: booth is ${ratio} avatar widths`);
         assert.ok(l.boothLeft >= l.stageLeft && l.boothLeft + l.boothW <= l.stageLeft + l.sideW, `${vw}x${vh}: booth stays in its side column`);
-        const topRow = 68 - l.boothH / (l.avatarW / 48);
-        assert.ok(topRow >= 42 && topRow <= 50, `${vw}x${vh}: booth starts at avatar row ${topRow}`);
-        // A 12px hop must not lift the legs (row 56 down) over the deck bodies, the lowest solid edge in front of them.
+        const topRow = 64 + cfg.avatarLift - l.boothH / (l.avatarW / 48);
+        assert.ok(topRow >= 48 && topRow <= 54, `${vw}x${vh}: booth starts at avatar row ${topRow}`);
+        // A 12px hop must not lift the cut-off edge (below row 63) over the deck bodies, the lowest solid edge in front of them.
         const deckRow = topRow + booth.deck[0].y;
-        assert.ok(56 - 12 / (l.avatarW / 48) >= deckRow, `${vw}x${vh}: legs stay hidden while hopping`);
+        assert.ok(64 - 12 / (l.avatarW / 48) >= deckRow, `${vw}x${vh}: the cut-off edge stays hidden while hopping`);
     }
 
     for (const [vw, vh] of [[1280, 800], [1920, 1080]]) {
