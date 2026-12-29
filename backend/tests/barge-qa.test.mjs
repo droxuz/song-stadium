@@ -9,6 +9,7 @@ const [
     globalsCss,
     previewCss,
     bargeTsx,
+    djBoothTsx,
     stageTsx,
     gameRoomTsx,
     previewConnTs,
@@ -18,6 +19,7 @@ const [
     readFile(new URL('../../frontend/song-stadium-web/src/app/globals.css', import.meta.url), 'utf8'),
     readFile(new URL('../../frontend/song-stadium-web/src/app/dev/game/preview.css', import.meta.url), 'utf8'),
     readFile(new URL('Barge.tsx', componentsDir), 'utf8'),
+    readFile(new URL('DjBooth.tsx', componentsDir), 'utf8'),
     readFile(new URL('Stage.tsx', componentsDir), 'utf8'),
     readFile(new URL('../../frontend/song-stadium-web/src/app/game/[roomId]/GameRoom.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../../frontend/song-stadium-web/src/app/dev/game/preview-connection.ts', import.meta.url), 'utf8'),
@@ -49,7 +51,7 @@ function blockBody(css, headerRegex) {
     return null;
 }
 
-test('no stylesheet defines lr-bob, .lr-stage::after, or motion on barge, speakers, cones, or stage sides', () => {
+test('no stylesheet defines lr-bob, .lr-stage::after, or motion on barge, DJ booths, or stage sides', () => {
     const sheets = {
         'listening-room.css': listeningCss,
         'pixel-skyline.css': skylineCss,
@@ -63,7 +65,7 @@ test('no stylesheet defines lr-bob, .lr-stage::after, or motion on barge, speake
         assert.doesNotMatch(clean, /\.lr-stage::after\b/, `${name} must not define .lr-stage::after`);
 
         for (const rule of cssRules(clean)) {
-            if (!/\.(lr-barge|lr-stage-side|lr-speaker|lr-cone)(?![\w-])/.test(rule.selector)) continue;
+            if (!/\.(lr-barge|lr-stage-side|lr-dj-booth)(?![\w-])/.test(rule.selector)) continue;
             assert.doesNotMatch(rule.body, /\banimation(-[a-z-]+)?\s*:/, `${name}: ${rule.selector} must not animate`);
             assert.doesNotMatch(rule.body, /\btransition(-[a-z-]+)?\s*:/, `${name}: ${rule.selector} must not transition`);
             if (/\btransform\s*:/.test(rule.body)) {
@@ -80,15 +82,10 @@ test('no stylesheet defines lr-bob, .lr-stage::after, or motion on barge, speake
     );
 });
 
-test('cone pulse changes only opacity and ripple translates horizontally without moving speaker or hull', () => {
+test('ripple translates horizontally without moving the hull, and the booth markup has no motion', () => {
     const cleanCss = stripComments(listeningCss);
     const ripple = Number(bargeTsx.match(/const RIPPLE = (\d+);/)?.[1]);
     assert.ok(Number.isInteger(ripple) && ripple > 0, 'RIPPLE constant defined');
-
-    const pulseBody = blockBody(cleanCss, /@keyframes\s+lr-pulse\s*\{/);
-    assert.ok(pulseBody, 'lr-pulse keyframes exist');
-    const pulseDecls = [...pulseBody.matchAll(/([a-z-]+)\s*:/gi)].map(([, prop]) => prop.toLowerCase());
-    assert.deepEqual([...new Set(pulseDecls)], ['opacity'], 'lr-pulse animates only opacity');
 
     const rippleBody = blockBody(cleanCss, /@keyframes\s+lr-ripple\s*\{/);
     assert.ok(rippleBody, 'lr-ripple keyframes exist');
@@ -98,8 +95,10 @@ test('cone pulse changes only opacity and ripple translates horizontally without
     ]);
     assert.deepEqual(rippleDecls, [['transform', `translateX(-${ripple}px)`]], 'lr-ripple only shifts horizontally by RIPPLE');
 
-    assert.match(bargeTsx, /<Rects rects=\{HULL\} \/>\s*<g className="lr-ripples"><Rects rects=\{RIPPLES\} \/><\/g>\s*<g className="lr-speaker">/);
-    assert.doesNotMatch(bargeTsx, /<animate(Transform|Motion)?\b|\btransform=|\bstyle=/i);
+    assert.match(bargeTsx, /<Rects rects=\{HULL\} \/>\s*<g className="lr-ripples"><Rects rects=\{RIPPLES\} \/><\/g>\s*<\/svg>/);
+    for (const source of [bargeTsx, djBoothTsx]) {
+        assert.doesNotMatch(source, /<animate(Transform|Motion)?\b|\btransform=|\bstyle=/i);
+    }
 });
 
 test('stacking contexts keep players in front of the barge and the song dropdown above players', () => {
@@ -118,6 +117,15 @@ test('stacking contexts keep players in front of the barge and the song dropdown
     assert.ok(side, '.lr-stage-side rule exists');
     assert.doesNotMatch(side, /\b(z-index|transform|opacity|filter|isolation|will-change|animation|contain|backdrop-filter)\s*:/);
 
+    // Positioned, later in the DOM and without a z-index: over the avatar, under the shout and the centre panel.
+    const booth = findRule('.lr-dj-booth');
+    assert.match(booth, /\bposition:\s*absolute\s*;/);
+    assert.match(booth, /\bpointer-events:\s*none\s*;/);
+    assert.doesNotMatch(booth, /\bz-index\s*:/);
+    assert.doesNotMatch(findRule('.lr-stage-avatar'), /\bz-index\s*:/);
+    assert.match(findRule('.lr-shout'), /\bz-index:\s*2\s*;/);
+    assert.match(stageTsx, /<div className="lr-stage-avatar">\{code && <AvatarSprite [^>]*\/>\}<\/div>\s*<DjBooth \/>/);
+
     const centre = findRule('.lr-stage-centre');
     assert.match(centre, /\bposition:\s*relative\s*;/);
     assert.match(centre, /\bz-index:\s*2\s*;/);
@@ -134,7 +142,7 @@ test('stacking contexts keep players in front of the barge and the song dropdown
     assert.doesNotMatch(opponentProp, /\bshout=/, 'opponent does not receive shout (would paint over .lr-stage-centre)');
 });
 
-test('reduced motion and narrow viewport keep barge, speakers, and players visible without animation', () => {
+test('reduced motion and narrow viewport keep barge, DJ booths, and players visible without animation', () => {
     const cleanCss = stripComments(listeningCss);
 
     const reduced = blockBody(cleanCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/);
@@ -149,6 +157,7 @@ test('reduced motion and narrow viewport keep barge, speakers, and players visib
     assert.doesNotMatch(narrowBarge, /\b(display:\s*none|visibility:\s*hidden|opacity:\s*0|animation|transition)\b/);
     const narrowDeckRows = Number(narrowBarge.match(/--lr-deck-rows:\s*(\d+)\s*;/)?.[1]);
     assert.ok(narrowDeckRows > 0, 'narrow deck strip remains visible');
+    assert.doesNotMatch(narrow, /\.lr-dj-booth\b/, 'the booth follows the avatar width instead of a narrow override');
 });
 
 test('all preview scenes are declared and GameRoom renders Stage for both error and active views', () => {

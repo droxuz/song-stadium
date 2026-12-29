@@ -10,11 +10,6 @@ const HEIGHT = 66;
 const RIPPLE = 16; // the lr-ripple keyframes move by one of these
 
 // Colours come from the DAY palette in pixel-skyline.ts, plus the two wood tones of the deck.
-const SPEAKER: Rect[] = [
-    [2, 0, 26, 46, "#e6eff5"],
-    [3, 1, 24, 16, "#5a8db5"], [5, 3, 20, 12, "#3f6f9c"],
-    [3, 18, 24, 27, "#5a8db5"], [5, 20, 20, 23, "#3f6f9c"],
-];
 const HULL: Rect[] = [
     // Deck: lit top edge, then planks.
     [0, 46, WIDTH, 1, "#ffe3b3"], [0, 47, WIDTH, 3, "#dba566"],
@@ -43,36 +38,10 @@ function Rects({ rects }: { rects: Rect[] }) {
         <rect key={`${x}:${y}`} x={x} y={y} width={width} height={height} fill={fill} />);
 }
 
-/** A pixel circle on the speaker's centre line. */
-function Disc({ y, r, fill }: { y: number; r: number; fill: string }) {
-    return Array.from({ length: r * 2 }, (_, row) => {
-        const half = Math.round(Math.sqrt(r * r - (row - r + 0.5) ** 2));
-        return <rect key={row} x={15 - half} y={y - r + row} width={half * 2} height="1" fill={fill} />;
-    });
-}
-
-/** The pulse is a second frame drawn on top, so the cone's pixels never scale. */
-function Cone({ y, r, cap }: { y: number; r: number; cap: number }) {
-    return <g className="lr-cone">
-        <Disc y={y} r={r} fill="#b4d6ec" />
-        <Disc y={y} r={r - 1} fill="#5a8db5" />
-        <Disc y={y} r={cap} fill="#ffffff" />
-        <g className="lr-cone-pulse">
-            <Disc y={y} r={cap + 2} fill="#86b4d4" />
-            <Disc y={y} r={cap + 1} fill="#ffffff" />
-        </g>
-    </g>;
-}
-
 function BargeHalf() {
     return <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMinYMin slice" shapeRendering="crispEdges">
         <Rects rects={HULL} />
         <g className="lr-ripples"><Rects rects={RIPPLES} /></g>
-        <g className="lr-speaker">
-            <Rects rects={SPEAKER} />
-            <Cone y={9} r={5} cap={1} />
-            <Cone y={31} r={9} cap={3} />
-        </g>
     </svg>;
 }
 
