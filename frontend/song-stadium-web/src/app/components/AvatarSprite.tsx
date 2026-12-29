@@ -3,8 +3,8 @@ import { AVATAR_HEIGHT, AVATAR_WIDTH, drawAvatar, parseAvatar, type Mood } from 
 
 const CROPS = {
     full: `0 0 ${AVATAR_WIDTH} ${AVATAR_HEIGHT}`,
-    head: "0 0 24 21",
-    top: "3 18 18 13",
+    head: "0 0 48 42",
+    top: "6 36 36 26",
 };
 
 /** Decorative: label the control or player it belongs to instead. */

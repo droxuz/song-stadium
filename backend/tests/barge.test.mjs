@@ -81,15 +81,38 @@ function parseBooth() {
     const rightDeckX = constant('RIGHT_DECK_X');
     const table = rectsOf('TABLE');
     const deck = rectsOf('DECK');
+    const platter = rectsOf('PLATTER');
+    const tonearm = rectsOf('TONEARM');
     const mixer = rectsOf('MIXER');
 
     // Same paint order as the markup, which the booth markup test pins.
+    const leftDeck = [...deck, ...platter, ...tonearm];
     const grid = Array.from({ length: height }, () => Array(width).fill(null));
-    for (const { x, y, w, h, fill } of [...table, ...deck, ...deck.map(rect => ({ ...rect, x: rect.x + rightDeckX })), ...mixer]) {
+    for (const { x, y, w, h, fill } of [...table, ...leftDeck, ...leftDeck.map(rect => ({ ...rect, x: rect.x + rightDeckX })), ...mixer]) {
         assert.ok(x + w <= width && y + h <= height, `rect ${x},${y} stays inside the viewBox`);
         for (let row = y; row < y + h; row++) grid[row].fill(fill, x, x + w);
     }
-    return { width, height, rightDeckX, table, deck, mixer, grid };
+    return { width, height, rightDeckX, table, deck, platter, tonearm, mixer, grid };
+}
+
+/** Evaluates the hull and ripple rects, which are plain JavaScript apart from their type annotation. */
+function parseBarge() {
+    const { width, height, ripple } = parseBargeConstants();
+    const repeat = (step, draw) => Array.from({ length: Math.ceil(width / step) + 1 }, (_, i) => draw(i * step)).flat();
+    const rectsOf = name => {
+        const source = bargeTsx.match(new RegExp(`const ${name}: Rect\\[\\] = ([\\s\\S]*?\\n\\]\\)?);`))?.[1];
+        assert.ok(source, `${name} rects found`);
+        return new Function('WIDTH', 'RIPPLE', 'repeat', `return ${source};`)(width, ripple, repeat);
+    };
+    const paint = (rects, columns = width) => {
+        const grid = Array.from({ length: height }, () => Array(columns).fill(null));
+        for (const [x, y, w, h, fill] of rects) {
+            assert.ok(x >= 0 && y >= 0 && y + h <= height, `barge rect ${x},${y} stays inside its rows`);
+            for (let row = y; row < y + h; row++) grid[row].fill(fill, x, x + w);
+        }
+        return grid;
+    };
+    return { width, ripple, hull: rectsOf('HULL'), ripples: rectsOf('RIPPLES'), paint };
 }
 
 test('old dock rule and dock comments are replaced with the barge', () => {
@@ -99,24 +122,48 @@ test('old dock rule and dock comments are replaced with the barge', () => {
     assert.doesNotMatch(css, /\bdock\b/i);
 });
 
-test('Barge uses only flat DAY palette and dock wood colours brighter than the navy panels', () => {
+test('Barge keeps its main DAY palette and wood colours, all flat and brighter than the navy panels', () => {
     const dayBlock = skylineTs.match(/const DAY: Palette = \{([\s\S]*?)\n\};/)?.[1];
     assert.ok(dayBlock, 'DAY palette found');
-    const allowed = new Set([
-        ...(dayBlock.match(/#[0-9a-f]{6}/gi) ?? []).map(c => c.toLowerCase()),
-        '#ffe3b3',
-        '#dba566',
-    ]);
-    const used = [...new Set((bargeTsx.match(/#[0-9a-f]{6}/gi) ?? []).map(c => c.toLowerCase()))];
-    assert.ok(used.length >= 6, 'barge uses multiple colours');
+    const day = new Set((dayBlock.match(/#[0-9a-f]{6}/gi) ?? []).map(c => c.toLowerCase()));
+    const used = new Set((bargeTsx.match(/#[0-9a-f]{6}/gi) ?? []).map(c => c.toLowerCase()));
+    for (const colour of ['#ffffff', '#d8343f', '#3f6f9c', '#c6dfee', '#b5e2f7']) {
+        assert.ok(day.has(colour) && used.has(colour), `${colour} is shared with the DAY palette`);
+    }
+    for (const wood of ['#ffe3b3', '#dba566']) assert.ok(used.has(wood), `deck keeps ${wood}`);
     const navyLum = relativeLuminance('#0f2347');
     for (const colour of used) {
-        assert.ok(allowed.has(colour), `colour ${colour} is from DAY palette or deck wood tones`);
         assert.ok(relativeLuminance(colour) > navyLum * 3, `colour ${colour} is much lighter than #0f2347`);
     }
     assert.doesNotMatch(bargeTsx, /linearGradient|radialGradient|filter|feGaussianBlur|drop-shadow|box-shadow/i);
     const { bargeRule } = parseCssConfig();
     assert.doesNotMatch(bargeRule, /gradient|blur|filter|box-shadow/i);
+});
+
+test('barge materials are shaded in several tones, darkening toward the water', () => {
+    const { width, hull, ripples, paint } = parseBarge();
+    const grid = paint(hull);
+    const tonesIn = (rects, first, last) => new Set(paint(rects).slice(first, last + 1).flat().filter(Boolean));
+    // Portholes sit in a five-column box in every sixteen columns.
+    const plain = grid.slice(50, 56).map(row => row.filter((_, x) => x % 16 < 11));
+
+    assert.ok(grid[46].every(fill => fill === '#ffe3b3'), 'deck keeps its lit top edge');
+    assert.ok(tonesIn(hull, 46, 49).size >= 4, 'deck wood tones');
+    assert.ok(new Set(plain.flat().filter(Boolean)).size >= 4, 'topside tones');
+    assert.ok(tonesIn(hull, 56, 61).size >= 4, 'hull red tones');
+    assert.ok(tonesIn([...hull, ...ripples], 62, 65).size >= 4, 'water tones');
+
+    const red = [56, 57, 58, 59, 60, 61].map(row => relativeLuminance(hull.find(([, y, w]) => y === row && w === width)[4]));
+    assert.ok(red.every((value, i) => i === 0 || value < red[i - 1]), 'the red darkens row by row');
+    assert.ok(hull.length + ripples.length <= 800, `${hull.length + ripples.length} rects per half`);
+});
+
+test('ripples repeat every RIPPLE pixels, so the loop does not jump', () => {
+    const { width, ripple, ripples, paint } = parseBarge();
+    const grid = paint(ripples, width + ripple);
+    for (const row of grid) {
+        for (let x = 0; x < width; x++) assert.equal(row[x], row[x + ripple]);
+    }
 });
 
 test('Barge markup defines one aria-hidden barge with two crispEdges SVG halves and no speakers', () => {
@@ -145,7 +192,7 @@ test('Barge markup defines one aria-hidden barge with two crispEdges SVG halves 
 
 test('every StagePlayer has one decorative DJ booth beside the avatar box, not inside it', () => {
     assert.match(djBoothTsx, /export const DjBooth = memo\(/);
-    assert.match(djBoothTsx, /<svg className="lr-dj-booth" viewBox=\{`0 0 \$\{WIDTH\} \$\{HEIGHT\}`\} shapeRendering="crispEdges" aria-hidden="true">\s*<Rects rects=\{TABLE\} \/>\s*<Rects rects=\{DECK\} \/>\s*<Rects rects=\{DECK\} dx=\{RIGHT_DECK_X\} \/>\s*<Rects rects=\{MIXER\} \/>\s*<\/svg>/);
+    assert.match(djBoothTsx, /<svg className="lr-dj-booth" viewBox=\{`0 0 \$\{WIDTH\} \$\{HEIGHT\}`\} shapeRendering="crispEdges" aria-hidden="true">\s*<Rects rects=\{TABLE\} \/>\s*<Rects rects=\{DECK\} \/>\s*<Rects rects=\{PLATTER\} \/>\s*<Rects rects=\{TONEARM\} \/>\s*<Rects rects=\{DECK\} dx=\{RIGHT_DECK_X\} \/>\s*<Rects rects=\{PLATTER\} dx=\{RIGHT_DECK_X\} \/>\s*<Rects rects=\{TONEARM\} dx=\{RIGHT_DECK_X\} \/>\s*<Rects rects=\{MIXER\} \/>\s*<\/svg>/);
     assert.equal((djBoothTsx.match(/<svg\b/g) ?? []).length, 1);
     assert.doesNotMatch(djBoothTsx, /lr-avatar/, 'the silhouette styles must not reach the booth');
 
@@ -153,35 +200,37 @@ test('every StagePlayer has one decorative DJ booth beside the avatar box, not i
     assert.match(stageTsx, /<div className="lr-stage-avatar">\{code && <AvatarSprite code=\{code\} mood=\{mood\} \/>\}<\/div>\s*<DjBooth \/>\s*<\/section>/);
 });
 
-test('booth has two round platters with a mixer between them on a table that reaches the deck', () => {
-    const { width, height, rightDeckX, table, deck, mixer, grid } = parseBooth();
+test('booth shows two edge-on platters with a mixer between them on a table that reaches the deck', () => {
+    const { width, height, rightDeckX, table, deck, platter, tonearm, mixer, grid } = parseBooth();
     const left = rects => Math.min(...rects.map(rect => rect.x));
     const right = rects => Math.max(...rects.map(rect => rect.x + rect.w));
+    const top = rects => Math.min(...rects.map(rect => rect.y));
+    const bottom = rects => Math.max(...rects.map(rect => rect.y + rect.h));
 
     assert.ok(right(deck) <= left(mixer), 'left deck ends before the mixer');
     assert.ok(right(mixer) <= left(deck) + rightDeckX, 'right deck starts after the mixer');
     assert.equal(left(deck), width - (right(deck) + rightDeckX), 'decks sit evenly on the table');
 
-    const ring = deck.filter(rect => rect.fill === '#9a9a9a');
-    const ringTop = Math.min(...ring.map(rect => rect.y));
-    const ringBottom = Math.max(...ring.map(rect => rect.y + rect.h));
-    const rowWidths = [];
-    for (let y = ringTop; y < ringBottom; y++) {
-        const row = ring.filter(rect => rect.y <= y && y < rect.y + rect.h);
-        assert.equal(left(row) + right(row), left(ring) + right(ring), `platter row ${y} is centred`);
-        rowWidths.push(right(row) - left(row));
-    }
-    assert.deepEqual(rowWidths, [5, 7, 9, 11, 11, 11, 11, 11, 9, 7, 5], 'platter is a pixel circle');
+    const platterHeight = bottom(platter) - top(platter);
+    assert.ok(platterHeight <= 3, 'platter is a thin slab');
+    assert.ok(right(platter) - left(platter) >= platterHeight * 5, 'platter is seen edge on');
+    assert.equal(bottom(platter), top(deck), 'platter sits on the deck body');
+    assert.ok(left(platter) >= left(deck) && right(platter) <= right(deck), 'platter fits on the deck');
+    assert.ok(top(tonearm) < top(platter), 'tonearm rises above the record');
+    assert.ok(bottom(tonearm) <= top(deck) && right(tonearm) <= right(deck), 'tonearm stands on the deck');
 
-    const tableTop = Math.min(...table.map(rect => rect.y));
+    const tableTop = top(table);
     assert.ok(grid.slice(tableTop).flat().every(Boolean), 'table front is solid down to the last row');
-    assert.equal(Math.max(...deck.map(rect => rect.y + rect.h)), tableTop, 'decks stand on the table');
-    assert.equal(Math.max(...mixer.map(rect => rect.y + rect.h)), tableTop, 'mixer stands on the table');
+    assert.ok(height - tableTop >= height / 2, 'table front is at least half of the booth');
+    assert.equal(bottom(deck), tableTop, 'decks stand on the table');
+    assert.equal(bottom(mixer), tableTop, 'mixer stands on the table');
+    assert.ok(bottom(deck) - top(deck) >= 4, 'deck shows its front face');
+    assert.ok(mixer[0].y < top(deck), 'mixer body is taller than the decks');
     assert.equal(grid.length, height);
 });
 
 test('booth is flat, dark, free of blue, and stands out from the water and the deck', () => {
-    const { deck, table, grid } = parseBooth();
+    const { deck, table, mixer, grid } = parseBooth();
     const colours = [...new Set((djBoothTsx.match(/#[0-9a-f]{3,8}\b/gi) ?? []))];
     for (const colour of colours) {
         assert.match(colour, /^#[0-9a-f]{6}$/i);
@@ -198,7 +247,7 @@ test('booth is flat, dark, free of blue, and stands out from the water and the d
         const [low, high] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => x - y);
         return (high + 0.05) / (low + 0.05);
     };
-    for (const body of [deck[0].fill, table[0].fill]) {
+    for (const body of [deck[0].fill, table[0].fill, mixer[0].fill]) {
         for (const backdrop of ['#3f95cc', '#dba566']) assert.ok(contrast(body, backdrop) >= 3, `${body} on ${backdrop}`);
     }
 
@@ -292,10 +341,11 @@ test('responsive barge geometry keeps square pixels, deck alignment, booth place
         const ratio = l.boothW / l.avatarW;
         assert.ok(ratio >= 1.1 && ratio <= 1.25, `${vw}x${vh}: booth is ${ratio} avatar widths`);
         assert.ok(l.boothLeft >= l.stageLeft && l.boothLeft + l.boothW <= l.stageLeft + l.sideW, `${vw}x${vh}: booth stays in its side column`);
-        const topRow = 34 - l.boothH / (l.avatarW / 24);
-        assert.ok(topRow >= 21 && topRow <= 25, `${vw}x${vh}: booth starts at avatar row ${topRow}`);
-        // A 12px hop must not lift the legs (row 28 down) over the booth.
-        assert.ok(28 - 12 / (l.avatarW / 24) >= topRow, `${vw}x${vh}: legs stay hidden while hopping`);
+        const topRow = 68 - l.boothH / (l.avatarW / 48);
+        assert.ok(topRow >= 42 && topRow <= 50, `${vw}x${vh}: booth starts at avatar row ${topRow}`);
+        // A 12px hop must not lift the legs (row 56 down) over the deck bodies, the lowest solid edge in front of them.
+        const deckRow = topRow + booth.deck[0].y;
+        assert.ok(56 - 12 / (l.avatarW / 48) >= deckRow, `${vw}x${vh}: legs stay hidden while hopping`);
     }
 
     for (const [vw, vh] of [[1280, 800], [1920, 1080]]) {

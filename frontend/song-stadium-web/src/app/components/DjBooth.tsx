@@ -2,42 +2,62 @@ import { memo } from "react";
 
 type Rect = [x: number, y: number, width: number, height: number, fill: string];
 
-// Two of these pixels span one avatar pixel, so the booth is 29 avatar pixels wide and 11 tall.
-// listening-room.css sizes it from WIDTH. Rects are painted in order, later ones on top.
+// The booth seen straight on at eye level, so only front faces show and each top is a thin lit edge.
+// One of these pixels is one avatar pixel. listening-room.css sizes the booth from WIDTH.
+// Rects are painted in order, later ones on top.
 const WIDTH = 58;
-const HEIGHT = 22;
+const HEIGHT = 24;
 const RIGHT_DECK_X = 34;
 
+// Flight case: the lid's lip over three panels.
 const TABLE: Rect[] = [
-    [0, 14, 58, 8, "#141414"], [0, 14, 58, 1, "#8a8a8a"],
-    // Flight-case front: side rails, panel seams and metal corners.
-    [0, 15, 1, 7, "#5c5c5c"], [57, 15, 1, 7, "#5c5c5c"],
-    [19, 16, 1, 5, "#303030"], [38, 16, 1, 5, "#303030"],
-    [0, 20, 2, 2, "#8a8a8a"], [56, 20, 2, 2, "#8a8a8a"],
+    [0, 12, 58, 12, "#1b1917"], [0, 12, 58, 1, "#a39e98"], [0, 13, 58, 1, "#3b3835"], [0, 14, 58, 1, "#0a0909"],
+    [3, 15, 15, 1, "#35322f"], [3, 16, 15, 3, "#24211f"],
+    [21, 15, 16, 1, "#35322f"], [21, 16, 16, 3, "#24211f"],
+    [40, 15, 15, 1, "#35322f"], [40, 16, 15, 3, "#24211f"],
+    // Seams between the panels, the dark foot of the case and its side rails.
+    [18, 15, 3, 9, "#2b2826"], [19, 15, 1, 9, "#0a0909"], [37, 15, 3, 9, "#2b2826"], [38, 15, 1, 9, "#0a0909"],
+    [0, 23, 58, 1, "#0a0909"],
+    [0, 14, 1, 10, "#8a8580"], [1, 14, 1, 10, "#35322f"], [57, 14, 1, 10, "#8a8580"], [56, 14, 1, 10, "#35322f"],
+    // Latches on the seams, then the recessed handle.
+    [18, 17, 3, 3, "#6b6661"], [18, 17, 3, 1, "#c4bfb8"], [19, 19, 1, 1, "#0a0909"],
+    [37, 17, 3, 3, "#6b6661"], [37, 17, 3, 1, "#c4bfb8"], [38, 19, 1, 1, "#0a0909"],
+    [24, 17, 10, 4, "#0a0909"], [25, 18, 8, 1, "#a39e98"], [25, 19, 8, 1, "#4a4643"],
+    // Metal corners.
+    [0, 21, 4, 3, "#6b6661"], [0, 21, 4, 1, "#c4bfb8"], [0, 23, 4, 1, "#35322f"],
+    [54, 21, 4, 3, "#6b6661"], [54, 21, 4, 1, "#c4bfb8"], [54, 23, 4, 1, "#35322f"],
 ];
-// The left deck. The right one is the same, not mirrored, as on real decks.
+// Body of the left deck. The right deck is the same, not mirrored, as on real decks.
 const DECK: Rect[] = [
-    [1, 1, 22, 13, "#1c1c1c"], [1, 1, 22, 1, "#8a8a8a"],
-    // Platter ring, record, grooves, label and spindle.
-    [5, 2, 5, 11, "#9a9a9a"], [4, 3, 7, 9, "#9a9a9a"], [3, 4, 9, 7, "#9a9a9a"], [2, 5, 11, 5, "#9a9a9a"],
-    [5, 3, 5, 9, "#0b0b0b"], [4, 4, 7, 7, "#0b0b0b"], [3, 5, 9, 5, "#0b0b0b"],
-    [6, 5, 3, 5, "#303030"], [5, 6, 5, 3, "#303030"],
-    [6, 6, 3, 3, "#c4c4c4"], [7, 7, 1, 1, "#0b0b0b"],
-    // Tonearm, from its base down to the record.
-    [15, 2, 3, 3, "#3c3c3c"], [16, 4, 1, 3, "#c4c4c4"], [15, 7, 1, 1, "#c4c4c4"], [14, 8, 1, 1, "#c4c4c4"], [11, 9, 3, 1, "#c4c4c4"],
-    // Pitch fader, then the play and power lights.
-    [20, 4, 1, 8, "#3c3c3c"], [19, 7, 3, 2, "#c4c4c4"],
-    [14, 12, 2, 1, "#3ddc68"], [17, 12, 1, 1, "#ff3b30"],
+    [1, 6, 22, 6, "#232120"], [1, 6, 22, 1, "#a39e98"], [1, 7, 22, 1, "#3b3835"], [1, 10, 22, 1, "#151312"],
+    // Gap under the body, and its feet.
+    [1, 11, 22, 1, "#0a0909"], [3, 11, 3, 1, "#2b2826"], [18, 11, 3, 1, "#2b2826"],
+    // Play button, track display and power light.
+    [3, 8, 2, 1, "#3ddc68"], [3, 9, 2, 1, "#1f8a42"],
+    [8, 8, 9, 2, "#0a0909"], [9, 8, 3, 1, "#ffab2e"], [13, 8, 1, 1, "#ffab2e"],
+    [20, 9, 1, 1, "#ff3b30"],
+];
+// Edge on: the record, then the platter's lit rim and its strobe dots.
+const PLATTER: Rect[] = [
+    [4, 3, 14, 1, "#121110"], [6, 3, 6, 1, "#5c5752"],
+    [3, 4, 16, 1, "#c4bfb8"], [3, 5, 16, 1, "#2b2826"],
+    [4, 5, 1, 1, "#8a8580"], [7, 5, 1, 1, "#8a8580"], [10, 5, 1, 1, "#8a8580"], [13, 5, 1, 1, "#8a8580"], [16, 5, 1, 1, "#8a8580"],
+];
+// From the side: arm, cartridge resting on the record, counterweight, post and base.
+const TONEARM: Rect[] = [
+    [17, 1, 5, 1, "#dfdad3"], [12, 2, 5, 1, "#dfdad3"], [10, 2, 2, 1, "#6b6661"], [22, 1, 1, 2, "#8a8580"],
+    [21, 2, 1, 2, "#8a8580"], [20, 4, 3, 2, "#2b2826"], [20, 4, 3, 1, "#8a8580"],
 ];
 const MIXER: Rect[] = [
-    [23, 0, 12, 14, "#2a2a2a"], [23, 1, 1, 13, "#5c5c5c"], [34, 1, 1, 13, "#5c5c5c"], [23, 0, 12, 1, "#a8a8a8"],
-    // Knobs.
-    [25, 2, 2, 2, "#c4c4c4"], [28, 2, 2, 2, "#c4c4c4"], [31, 2, 2, 2, "#c4c4c4"],
-    [25, 5, 2, 2, "#c4c4c4"], [28, 5, 2, 2, "#c4c4c4"], [31, 5, 2, 2, "#c4c4c4"],
-    // Channel faders on either side of the level meter, crossfader below.
-    [25, 8, 1, 3, "#0b0b0b"], [24, 9, 3, 1, "#e0e0e0"], [32, 8, 1, 3, "#0b0b0b"], [31, 8, 3, 1, "#e0e0e0"],
-    [28, 8, 2, 1, "#ff3b30"], [28, 9, 2, 1, "#ffab2e"], [28, 10, 2, 1, "#3ddc68"],
-    [26, 12, 6, 1, "#0b0b0b"], [28, 12, 2, 1, "#e0e0e0"],
+    [23, 2, 12, 10, "#2b2826"], [23, 2, 12, 1, "#a39e98"], [23, 3, 12, 1, "#3b3835"],
+    [23, 3, 1, 9, "#151312"], [34, 3, 1, 9, "#151312"], [23, 11, 12, 1, "#0a0909"],
+    // Knob caps standing on the top edge.
+    [24, 0, 2, 1, "#dfdad3"], [24, 1, 2, 1, "#6b6661"], [28, 0, 2, 1, "#dfdad3"], [28, 1, 2, 1, "#6b6661"],
+    [32, 0, 2, 1, "#dfdad3"], [32, 1, 2, 1, "#6b6661"],
+    // Level lights, one column per deck. The right column's red is unlit.
+    [25, 4, 8, 6, "#0a0909"],
+    [26, 5, 2, 1, "#ff3b30"], [26, 6, 2, 1, "#ffab2e"], [26, 7, 2, 1, "#3ddc68"], [26, 8, 2, 1, "#1f8a42"],
+    [30, 5, 2, 1, "#5a2520"], [30, 6, 2, 1, "#ffab2e"], [30, 7, 2, 1, "#3ddc68"], [30, 8, 2, 1, "#1f8a42"],
 ];
 
 function Rects({ rects, dx = 0 }: { rects: Rect[]; dx?: number }) {
@@ -50,7 +70,11 @@ export const DjBooth = memo(function DjBooth() {
     return <svg className="lr-dj-booth" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} shapeRendering="crispEdges" aria-hidden="true">
         <Rects rects={TABLE} />
         <Rects rects={DECK} />
+        <Rects rects={PLATTER} />
+        <Rects rects={TONEARM} />
         <Rects rects={DECK} dx={RIGHT_DECK_X} />
+        <Rects rects={PLATTER} dx={RIGHT_DECK_X} />
+        <Rects rects={TONEARM} dx={RIGHT_DECK_X} />
         <Rects rects={MIXER} />
     </svg>;
 });

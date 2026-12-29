@@ -102,11 +102,13 @@ function parseBooth() {
     const rightDeckX = constant('RIGHT_DECK_X');
     const table = rectsOf('TABLE');
     const deck = rectsOf('DECK');
+    const onDeck = [...rectsOf('PLATTER'), ...rectsOf('TONEARM')];
     const mixer = rectsOf('MIXER');
-    const rightDeck = deck.map(r => ({ ...r, x: r.x + rightDeckX }));
+    const toRight = r => ({ ...r, x: r.x + rightDeckX });
+    const rightDeck = deck.map(toRight);
 
     const grid = Array.from({ length: height }, () => Array(width).fill(null));
-    for (const r of [...table, ...deck, ...rightDeck, ...mixer]) {
+    for (const r of [...table, ...deck, ...onDeck, ...rightDeck, ...onDeck.map(toRight), ...mixer]) {
         assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height, `rect ${r.x},${r.y} fits viewBox`);
         for (let row = r.y; row < r.y + r.h; row++) grid[row].fill(r.fill, r.x, r.x + r.w);
     }
@@ -126,22 +128,18 @@ test('no speaker/cone/pulse remnants exist and barge hull coordinates stay uncha
     for (const literal of [
         '[0, 46, WIDTH, 1, "#ffe3b3"]',
         '[0, 47, WIDTH, 3, "#dba566"]',
-        'repeat(14, x => [x + 13, 47, 1, 3, "#ffe3b3"])',
-        '[1, 50, WIDTH, 1, "#c6dfee"]',
-        '[1, 51, WIDTH, 2, "#ffffff"]',
-        '[2, 53, WIDTH, 2, "#ffffff"]',
-        '[3, 55, WIDTH, 1, "#ffffff"]',
-        '[3, 56, WIDTH, 2, "#d8343f"]',
-        '[4, 58, WIDTH, 2, "#d8343f"]',
-        '[5, 60, WIDTH, 1, "#d8343f"]',
-        '[6, 61, WIDTH, 1, "#c8324a"]',
-        'repeat(16, x => [x + 12, 52, 3, 3, "#3f6f9c"])',
+        '[x + 12, 52, 3, 3, "#3f6f9c"]',
         '[2, 62, WIDTH, 1, "#b5e2f7"]',
-        'repeat(RIPPLE, x => [x, 62, 6, 1, "#ffffff"])',
-        'repeat(RIPPLE, x => [x + 8, 63, 7, 1, "#b5e2f7"])',
-        'repeat(RIPPLE, x => [x + 3, 65, 4, 1, "#b5e2f7"])',
+        '[x, 62, 6, 1, "#ffffff"]',
+        '[x + 8, 63, 7, 1, "#b5e2f7"]',
+        '[x + 3, 65, 4, 1, "#b5e2f7"]',
     ]) {
         assert.ok(bargeTsx.includes(literal), `Barge.tsx keeps ${literal}`);
+    }
+    // The outer end of the hull steps in toward the water, one full-width rect per row.
+    const steps = [[50, 1], [51, 1], [52, 1], [53, 2], [54, 2], [55, 3], [56, 3], [57, 3], [58, 4], [59, 4], [60, 5], [61, 6]];
+    for (const [row, x] of steps) {
+        assert.match(bargeTsx, new RegExp(`\\[${x}, ${row}, WIDTH, 1, "#[0-9a-f]{6}"\\]`), `hull row ${row} starts at ${x}`);
     }
 });
 
@@ -165,7 +163,7 @@ test('DjBooth SVG is memoized, flat rect-only, without fixed dimensions or lr-av
     assert.doesNotMatch(djBoothTsx, /gradient|blur|filter|box-shadow|drop-shadow|animation|transition|<animate|transform=|style=/i);
 });
 
-test('DjBooth layout has two non-overlapping decks, a mixer with knobs and faders, and warm/green accents', () => {
+test('DjBooth layout has two non-overlapping decks, a mixer with knob caps and level lights, and warm/green accents', () => {
     const { width, height, table, deck, rightDeck, mixer, grid } = parseBooth();
     const minX = rects => Math.min(...rects.map(r => r.x));
     const maxX = rects => Math.max(...rects.map(r => r.x + r.w));
@@ -182,13 +180,20 @@ test('DjBooth layout has two non-overlapping decks, a mixer with knobs and fader
     assert.equal(maxY(mixer), tableTop, 'mixer rests on table');
     assert.ok(grid.slice(tableTop).flat().every(Boolean), 'table front is completely solid');
 
-    // Mixer exposes visible knobs, channel faders, crossfader, and level meter lights.
-    const knobs = mixer.filter(r => r.w === 2 && r.h === 2 && r.fill === '#c4c4c4');
-    const channelFaders = mixer.filter(r => r.w === 3 && r.h === 1 && r.fill === '#e0e0e0');
-    const crossFaders = mixer.filter(r => r.w === 2 && r.h === 1 && r.fill === '#e0e0e0');
-    assert.ok(knobs.length >= 4, `mixer has visible knobs (${knobs.length})`);
-    assert.equal(channelFaders.length, 2, 'mixer has two channel faders');
-    assert.equal(crossFaders.length, 1, 'mixer has a crossfader');
+    // From the front, knob caps stand on the mixer's top edge and the level lights are on its face.
+    const body = mixer[0];
+    const knobs = mixer.filter(r => r.y === 0);
+    assert.ok(knobs.length >= 3, `mixer has visible knobs (${knobs.length})`);
+    for (const knob of knobs) {
+        assert.ok(knob.w < body.w / 2, 'knob is a small cap');
+        for (let row = 0; row < body.y; row++) assert.ok(grid[row][knob.x], 'knob reaches the mixer');
+    }
+    const lights = mixer.filter(r => {
+        const [red, green, blue] = [1, 3, 5].map(i => parseInt(r.fill.slice(i, i + 2), 16));
+        return Math.max(red, green, blue) - Math.min(red, green, blue) > 16;
+    });
+    assert.ok(lights.length >= 6, 'mixer has two columns of level lights');
+    assert.ok(lights.every(r => r.y > body.y && r.y + r.h < body.y + body.h), 'level lights are on the front face');
 
     // Colours are neutral or non-blue accents, with at least one visible warm/green LED.
     const hexes = [...new Set((djBoothTsx.match(/#[0-9a-f]{3,8}\b/gi) ?? []).map(c => c.toLowerCase()))];
@@ -205,6 +210,16 @@ test('DjBooth layout has two non-overlapping decks, a mixer with knobs and fader
         }
     }
     assert.ok(accentCount >= 1, 'booth includes at least one warm or green LED accent');
+
+    // 16-bit shading: many near-blacks, plus several greys for metal.
+    const isNeutral = hex => {
+        const channels = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+        return Math.max(...channels) - Math.min(...channels) <= 16;
+    };
+    const darkTones = hexes.filter(hex => relativeLuminance(hex) <= 0.05);
+    const metalTones = hexes.filter(hex => isNeutral(hex) && relativeLuminance(hex) > 0.05);
+    assert.ok(darkTones.length >= 5, `${darkTones.length} dark tones`);
+    assert.ok(metalTones.length >= 3, `${metalTones.length} metal tones`);
 });
 
 test('DjBooth dark area, backdrop contrast, and edge contrast against dark avatar tops', () => {
@@ -225,7 +240,7 @@ test('DjBooth dark area, backdrop contrast, and edge contrast against dark avata
     }
 
     // Light grey top edges stay visually distinct from dark avatar tops and dark equipment bodies.
-    const blackTopHex = avatarTs.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})", "(#[0-9a-f]{6})"\] \}/)?.[1];
+    const blackTopHex = avatarTs.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})"(?:, "#[0-9a-f]{6}"){3}\] \}/)?.[1];
     assert.ok(blackTopHex, 'Black avatar top colour found');
     const tableEdge = table.find(r => r.y === Math.min(...table.map(t => t.y)) && r.w === 58 && r.h === 1)?.fill;
     const deckEdge = deck.find(r => r.y === Math.min(...deck.map(d => d.y)) && r.h === 1)?.fill;
@@ -324,7 +339,8 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         }
         return booth.height;
     };
-    const avatarOffsetBoothPx = (booth.width - 24 * 2) / 2;
+    // One booth pixel is one avatar pixel.
+    const avatarOffsetBoothPx = (booth.width - 48) / 2;
 
     for (const [vw, vh] of [[1920, 1080], [1280, 800], [1050, 800], [861, 800], [768, 1024], [375, 667]]) {
         const narrowScreen = vw <= 860;
@@ -337,7 +353,7 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         const sideW = narrowScreen ? (stageW - gap) / 2 : (stageW - centreW - gap * 2) / 2;
         const [minA, vwA, maxA] = avatarClamp;
         const avatarW = narrowScreen ? narrowAvatarW : Math.min(maxA, Math.max(minA, (vwA / 100) * vw));
-        const avatarPx = avatarW / 24;
+        const avatarPx = avatarW / 48;
         const boothW = avatarW * boothScale[0] / boothScale[1];
         const boothH = boothW * booth.height / booth.width;
 
@@ -351,20 +367,20 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         assert.ok(rightCenter - boothW / 2 >= stageLeft + stageW - sideW && rightCenter + boothW / 2 <= stageLeft + stageW, `${vw}x${vh}: right booth fits column`);
         assert.ok(leftCenter - boothW / 2 >= 0 && rightCenter + boothW / 2 <= vw, `${vw}x${vh}: booths fit viewport`);
 
-        const topRow = 34 - boothH / avatarPx;
-        assert.ok(topRow >= 21 && topRow <= 25, `${vw}x${vh}: top row ${topRow}`);
+        const topRow = 68 - boothH / avatarPx;
+        assert.ok(topRow >= 42 && topRow <= 50, `${vw}x${vh}: top row ${topRow}`);
 
-        // During a happy hop, pants top (avatar row 28, cols 8..10 and 13..15) stays behind the booth.
-        for (const avatarCol of [8, 9, 10, 13, 14, 15]) {
-            const coverRow = topRow + boothMinRowAtCol(avatarOffsetBoothPx + avatarCol * 2) / 2;
-            const hoppedPantsRow = 28 - hopPx / avatarPx;
+        // During a happy hop, pants top (avatar row 56, cols 15..32 with their outline) stays behind the booth.
+        for (let avatarCol = 15; avatarCol <= 32; avatarCol++) {
+            const coverRow = topRow + boothMinRowAtCol(avatarOffsetBoothPx + avatarCol);
+            const hoppedPantsRow = 56 - hopPx / avatarPx;
             assert.ok(hoppedPantsRow >= coverRow, `${vw}x${vh}: hopped pants stay hidden at col ${avatarCol}`);
         }
 
-        // During a sad shake, shoes (avatar cols 7..17) stay inside the booth horizontally.
-        const shakeBoothPx = (shakePx / avatarPx) * 2;
-        const leftShoePx = avatarOffsetBoothPx + 7 * 2 - shakeBoothPx;
-        const rightShoePx = avatarOffsetBoothPx + 17 * 2 + shakeBoothPx;
+        // During a sad shake, shoes (avatar cols 13..34 with their outline) stay inside the booth horizontally.
+        const shakeBoothPx = shakePx / avatarPx;
+        const leftShoePx = avatarOffsetBoothPx + 13 - shakeBoothPx;
+        const rightShoePx = avatarOffsetBoothPx + 35 + shakeBoothPx;
         assert.ok(leftShoePx >= 0 && rightShoePx <= booth.width, `${vw}x${vh}: shaken shoes stay behind booth`);
     }
 });
