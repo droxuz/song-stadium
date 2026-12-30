@@ -41,7 +41,7 @@ function createView(settings: PreviewSettings): PlayerGameView {
         clueSeconds: CLUES[settings.clueIndex]!,
         finishedRound: settings.scene === "waiting" || settings.scene === "reveal" || settings.scene === "finished",
         scores: { you: settings.yourScore, opponent: settings.opponentScore },
-        opponentAvatar: "3-1-0-1-1-2-1",
+        opponentAvatar: "1-3-3-3-1-3-3-3-0-1-2-3-6-4-0-0-0-0-0-0",
     };
 }
 

@@ -1,23 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import {
-    AVATAR_HEIGHT, AVATAR_PARTS, AVATAR_WIDTH, avatarCode, drawAvatar, parseAvatar,
-} from '../../frontend/song-stadium-web/src/lib/avatar.ts';
+import { CLOTHING_PALETTES, HAIR_PALETTES, SKIN_PALETTES } from '../../frontend/song-stadium-web/src/lib/avatar/palettes.ts';
 
 const componentsDir = new URL('../../frontend/song-stadium-web/src/app/components/', import.meta.url);
 const [
-    avatarTs,
     avatarSpriteTsx,
-    avatarEditorTsx,
     bargeTsx,
     djBoothTsx,
     stageTsx,
     listeningCss,
 ] = await Promise.all([
-    readFile(new URL('../../frontend/song-stadium-web/src/lib/avatar.ts', import.meta.url), 'utf8'),
     readFile(new URL('AvatarSprite.tsx', componentsDir), 'utf8'),
-    readFile(new URL('AvatarEditor.tsx', componentsDir), 'utf8'),
     readFile(new URL('Barge.tsx', componentsDir), 'utf8'),
     readFile(new URL('DjBooth.tsx', componentsDir), 'utf8'),
     readFile(new URL('Stage.tsx', componentsDir), 'utf8'),
@@ -78,104 +72,14 @@ function parseBarge() {
     return { width, height, ripple, hull, ripples, grid };
 }
 
-function assertValidRuns(runs, label) {
-    assert.ok(runs.length > 0, `${label} renders pixels`);
-    assert.equal(Math.max(...runs.map(run => run.y)), AVATAR_HEIGHT - 1, `${label} reaches row 63`);
-    for (let i = 0; i < runs.length; i++) {
-        const run = runs[i];
-        assert.ok(run.x >= 0 && run.width > 0 && run.x + run.width <= AVATAR_WIDTH, `${label} horizontal bounds`);
-        assert.ok(run.y >= 0 && run.y < AVATAR_HEIGHT, `${label} vertical bounds`);
-        if (i > 0) {
-            const prev = runs[i - 1];
-            assert.ok(
-                run.y > prev.y || (run.y === prev.y && run.x >= prev.x + prev.width),
-                `${label} runs are strictly ordered and non-overlapping`,
-            );
-        }
-    }
-}
-
-test('every colour option has six distinct 6-digit hex tones and AvatarEditor uses the base swatch', () => {
-    for (const part of ['skin', 'hairColor', 'topColor']) {
-        for (const { name, colors } of AVATAR_PARTS[part]) {
-            assert.equal(colors.length, 6, `${part} ${name} has 6 tones`);
-            assert.equal(new Set(colors.map(c => c.toLowerCase())).size, 6, `${part} ${name} has 6 distinct tones`);
-            for (const hex of colors) assert.match(hex, /^#[0-9a-f]{6}$/i, `${part} ${name} valid hex ${hex}`);
-        }
-    }
-    assert.match(avatarEditorTsx, /option\.colors\[0\]/, 'editor swatch uses the preserved base tone');
-});
-
-test('all six tones show across skin x face, hair x hairColor (except Bald), and top x topColor with no gear', () => {
-    const base = parseAvatar(undefined);
-    const hasAll = (avatar, colors, label) => {
-        const fills = new Set(drawAvatar(avatar).map(run => run.fill));
-        for (const hex of colors) assert.ok(fills.has(hex), `${label} contains ${hex}`);
-    };
-
-    AVATAR_PARTS.skin.forEach(({ name: skinName, colors }, skin) => {
-        AVATAR_PARTS.face.forEach(({ name: faceName }, face) => {
-            hasAll({ ...base, skin, face, gear: 0 }, colors, `skin=${skinName} face=${faceName}`);
-        });
-    });
-
-    AVATAR_PARTS.hair.forEach(({ name: hairName }, hair) => {
-        if (hairName === 'Bald') return;
-        AVATAR_PARTS.hairColor.forEach(({ name: colorName, colors }, hairColor) => {
-            hasAll({ ...base, hair, hairColor, gear: 0 }, colors, `hair=${hairName} hairColor=${colorName}`);
-        });
-    });
-
-    AVATAR_PARTS.top.forEach(({ name: topName }, top) => {
-        AVATAR_PARTS.topColor.forEach(({ name: colorName, colors }, topColor) => {
-            hasAll({ ...base, top, topColor, gear: 0 }, colors, `top=${topName} topColor=${colorName}`);
-        });
-    });
-});
-
-test('all hair x gear x mood combinations stay inside the 48x64 grid with valid runs and Afro stays clipped for every hair colour', () => {
-    const base = parseAvatar(undefined);
-    const afro = AVATAR_PARTS.hair.findIndex(opt => opt.name === 'Afro');
-
-    for (let hair = 0; hair < AVATAR_PARTS.hair.length; hair++) {
-        for (let gear = 0; gear < AVATAR_PARTS.gear.length; gear++) {
-            for (const mood of [undefined, 'happy', 'sad']) {
-                const runs = drawAvatar({ ...base, hair, gear }, mood);
-                assertValidRuns(runs, `hair=${hair} gear=${gear} mood=${mood ?? 'none'}`);
-            }
-        }
-    }
-
-    for (let hairColor = 0; hairColor < AVATAR_PARTS.hairColor.length; hairColor++) {
-        const colors = AVATAR_PARTS.hairColor[hairColor].colors;
-        for (const gearName of ['Toque', 'Cap']) {
-            const gear = AVATAR_PARTS.gear.findIndex(opt => opt.name === gearName);
-            const rows = drawAvatar({ ...base, hair: afro, hairColor, gear })
-                .filter(run => colors.includes(run.fill))
-                .map(run => run.y);
-            assert.ok(rows.length > 0, `Afro + ${gearName} hairColor=${hairColor} shows hair`);
-            assert.ok(Math.min(...rows) >= 14, `Afro + ${gearName} hairColor=${hairColor} never above row 14`);
-        }
-    }
-});
-
 test('dark top, hair, and skin options stay well darker than the booth lit top edges', () => {
     const booth = parseBooth();
-    const topColorBlock = avatarTs.match(/\btopColor:\s*\[([\s\S]*?)\n\s*\],/)?.[1] ?? '';
-    const hairColorBlock = avatarTs.match(/\bhairColor:\s*\[([\s\S]*?)\n\s*\],/)?.[1] ?? '';
-    const skinBlock = avatarTs.match(/\bskin:\s*\[([\s\S]*?)\n\s*\],/)?.[1] ?? '';
-
-    const blackTop = topColorBlock.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})"/i)?.[1];
-    const blackHair = hairColorBlock.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})"/i)?.[1];
-    const espressoSkin = skinBlock.match(/\{ name: "Espresso", colors: \["(#[0-9a-f]{6})"/i)?.[1];
-    assert.ok(blackTop && blackHair && espressoSkin, 'dark avatar option base hexes found');
-
     const tableEdge = booth.table.find(r => r.y === Math.min(...booth.table.map(t => t.y)) && r.w === booth.width && r.h === 1)?.fill;
     const deckEdge = booth.deck.find(r => r.y === Math.min(...booth.deck.map(d => d.y)) && r.h === 1)?.fill;
     const mixerEdge = booth.mixer.find(r => r.y === Math.min(...booth.mixer.map(m => m.y)) && r.h === 1)?.fill;
     assert.ok(tableEdge && deckEdge && mixerEdge, 'booth lit top edges found');
 
-    for (const [label, darkHex] of [['top Black', blackTop], ['hair Black', blackHair], ['skin Espresso', espressoSkin]]) {
+    for (const [label, darkHex] of [['top Olive', CLOTHING_PALETTES.olive[1]], ['hair Jet', HAIR_PALETTES.jet.tones[3]], ['skin Espresso', SKIN_PALETTES.espresso.tones[1]]]) {
         const darkLum = relativeLuminance(darkHex);
         for (const [edgeName, edgeHex] of [['table', tableEdge], ['deck', deckEdge], ['mixer', mixerEdge]]) {
             assert.ok(
@@ -184,36 +88,6 @@ test('dark top, hair, and skin options stay well darker than the booth lit top e
             );
         }
     }
-});
-
-test('Long hair and Braids end above the deck and table front faces, and nothing is drawn below the elbows', () => {
-    const booth = parseBooth();
-    const lift = Number(listeningCss.match(/\.lr-stage-avatar \{[^}]*margin-bottom: calc\(var\(--lr-avatar-width\) \* (\d+) \/ 48\);/)?.[1]);
-    const boothTopAvatarRow = AVATAR_HEIGHT + lift - booth.height;
-    const deckTopAvatarRow = boothTopAvatarRow + Math.min(...booth.deck.map(r => r.y));
-    const tableTopAvatarRow = boothTopAvatarRow + Math.min(...booth.table.map(r => r.y));
-    const base = parseAvatar(undefined);
-    const hairColors = AVATAR_PARTS.hairColor[0].colors;
-
-    for (const hairName of ['Long', 'Braids']) {
-        const hair = AVATAR_PARTS.hair.findIndex(opt => opt.name === hairName);
-        const rows = drawAvatar({ ...base, hair, gear: 0 })
-            .filter(run => hairColors.includes(run.fill))
-            .map(run => run.y);
-        assert.ok(rows.length > 0, `${hairName} draws hair`);
-        assert.ok(Math.max(...rows) < deckTopAvatarRow, `${hairName} hair stays above deck front (${deckTopAvatarRow})`);
-        assert.ok(Math.max(...rows) < tableTopAvatarRow, `${hairName} hair stays above table front (${tableTopAvatarRow})`);
-    }
-
-    // The last row is the torso and both upper arms, cut off flat: no hands, legs or shoes.
-    for (let body = 0; body < AVATAR_PARTS.body.length; body++) {
-        const skin = AVATAR_PARTS.skin[0].colors;
-        const top = AVATAR_PARTS.topColor[0].colors;
-        const lastRow = drawAvatar({ ...base, body }).filter(run => run.y === AVATAR_HEIGHT - 1);
-        assert.ok(lastRow.every(run => [...skin, ...top].includes(run.fill)), 'only arms and top on the last row');
-        assert.ok(skin.includes(lastRow[0].fill) && skin.includes(lastRow.at(-1).fill), 'bare arms on both sides');
-    }
-    assert.equal(avatarCode(parseAvatar(avatarCode(base))), avatarCode(base));
 });
 
 test('Barge keeps row 46 intact after ripples, porthole frames/glints present, and all painted colours clear navy luminance', () => {

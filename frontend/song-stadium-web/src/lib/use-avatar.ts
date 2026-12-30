@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { avatarCode, parseAvatar, randomAvatar } from "./avatar";
+import { avatarCode, isAvatarCode, parseAvatar, randomAvatar } from "./avatar";
 
 const STORAGE_KEY = "song-stadium:avatar";
 const listeners = new Set<() => void>();
@@ -16,7 +16,8 @@ function readAvatar(): string {
     if (current) return current;
     let stored: string | null = null;
     try { stored = localStorage.getItem(STORAGE_KEY); } catch {}
-    current = avatarCode(stored ? parseAvatar(stored) : randomAvatar());
+    // Codes from the previous avatar art have fewer numbers and mean something else, so those players start over.
+    current = avatarCode(isAvatarCode(stored) ? parseAvatar(stored) : randomAvatar());
     try { localStorage.setItem(STORAGE_KEY, current); } catch {}
     return current;
 }

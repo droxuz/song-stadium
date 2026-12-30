@@ -1,0 +1,504 @@
+{
+ "image": "avatar-atlas.png",
+ "cell": 64,
+ "columns": 12,
+ "palette": [
+  "transparent",
+  "skin.outline",
+  "skin.deepShadow",
+  "skin.shadow",
+  "skin.halfShadow",
+  "skin.base",
+  "skin.light",
+  "skin.highlight",
+  "hair.outline",
+  "hair.deepShadow",
+  "hair.shadow",
+  "hair.base",
+  "hair.highlight",
+  "hair.shine",
+  "cloth.outline",
+  "cloth.deepShadow",
+  "cloth.shadow",
+  "cloth.base",
+  "cloth.light",
+  "cloth.highlight",
+  "inner.outline",
+  "inner.deepShadow",
+  "inner.shadow",
+  "inner.base",
+  "inner.light",
+  "accent.outline",
+  "accent.deepShadow",
+  "accent.shadow",
+  "accent.base",
+  "accent.light",
+  "accent.highlight",
+  "gold.shadow",
+  "gold.base",
+  "gold.light",
+  "gold.highlight",
+  "metal.dark",
+  "metal.mid",
+  "metal.light",
+  "eye.lash",
+  "eye.lashSoft",
+  "eye.white",
+  "eye.whiteShade",
+  "eye.irisDark",
+  "eye.iris",
+  "eye.irisLight",
+  "brow.dark",
+  "brow.soft",
+  "lip.line",
+  "lip.upper",
+  "lip.lower",
+  "lip.light",
+  "mouth.teeth",
+  "mouth.inside",
+  "stubble.light",
+  "stubble.dark",
+  "stubble.heavy",
+  "clipped.light",
+  "clipped.dark",
+  "mask"
+ ],
+ "sprites": {
+  "torso/feminine": [
+   0,
+   0
+  ],
+  "torso/masculine": [
+   64,
+   0
+  ],
+  "neck/feminine": [
+   128,
+   0
+  ],
+  "neck/masculine": [
+   192,
+   0
+  ],
+  "head/oval": [
+   256,
+   0
+  ],
+  "head/round": [
+   320,
+   0
+  ],
+  "head/heart": [
+   384,
+   0
+  ],
+  "head/square": [
+   448,
+   0
+  ],
+  "head/broad": [
+   512,
+   0
+  ],
+  "ears/default": [
+   576,
+   0
+  ],
+  "hairBack/wavy": [
+   640,
+   0
+  ],
+  "hairFront/wavy": [
+   704,
+   0
+  ],
+  "hairBack/curly": [
+   0,
+   64
+  ],
+  "hairFront/curly": [
+   64,
+   64
+  ],
+  "hairBack/braided": [
+   128,
+   64
+  ],
+  "hairFront/braided": [
+   192,
+   64
+  ],
+  "hairBack/long": [
+   256,
+   64
+  ],
+  "hairFront/long": [
+   320,
+   64
+  ],
+  "hairBack/medium": [
+   384,
+   64
+  ],
+  "hairFront/medium": [
+   448,
+   64
+  ],
+  "hairBack/short": [
+   512,
+   64
+  ],
+  "hairFront/short": [
+   576,
+   64
+  ],
+  "hairBack/slick": [
+   640,
+   64
+  ],
+  "hairFront/slick": [
+   704,
+   64
+  ],
+  "hairBack/coils": [
+   0,
+   128
+  ],
+  "hairFront/coils": [
+   64,
+   128
+  ],
+  "hairBack/straight": [
+   128,
+   128
+  ],
+  "hairFront/straight": [
+   192,
+   128
+  ],
+  "hairBack/bob": [
+   256,
+   128
+  ],
+  "hairFront/bob": [
+   320,
+   128
+  ],
+  "hairBack/ponytail": [
+   384,
+   128
+  ],
+  "hairFront/ponytail": [
+   448,
+   128
+  ],
+  "hairBack/undercut": [
+   512,
+   128
+  ],
+  "hairFront/undercut": [
+   576,
+   128
+  ],
+  "clothing/tee/feminine": [
+   640,
+   128
+  ],
+  "collar/tee/feminine": [
+   704,
+   128
+  ],
+  "clothing/tee/masculine": [
+   0,
+   192
+  ],
+  "collar/tee/masculine": [
+   64,
+   192
+  ],
+  "clothing/sweater/feminine": [
+   128,
+   192
+  ],
+  "collar/sweater/feminine": [
+   192,
+   192
+  ],
+  "clothing/sweater/masculine": [
+   256,
+   192
+  ],
+  "collar/sweater/masculine": [
+   320,
+   192
+  ],
+  "clothing/hoodie/feminine": [
+   384,
+   192
+  ],
+  "collar/hoodie/feminine": [
+   448,
+   192
+  ],
+  "clothing/hoodie/masculine": [
+   512,
+   192
+  ],
+  "collar/hoodie/masculine": [
+   576,
+   192
+  ],
+  "clothing/jacket/feminine": [
+   640,
+   192
+  ],
+  "collar/jacket/feminine": [
+   704,
+   192
+  ],
+  "clothing/jacket/masculine": [
+   0,
+   256
+  ],
+  "collar/jacket/masculine": [
+   64,
+   256
+  ],
+  "clothing/shirt/feminine": [
+   128,
+   256
+  ],
+  "collar/shirt/feminine": [
+   192,
+   256
+  ],
+  "clothing/shirt/masculine": [
+   256,
+   256
+  ],
+  "collar/shirt/masculine": [
+   320,
+   256
+  ],
+  "clothing/flannel/feminine": [
+   384,
+   256
+  ],
+  "collar/flannel/feminine": [
+   448,
+   256
+  ],
+  "clothing/flannel/masculine": [
+   512,
+   256
+  ],
+  "collar/flannel/masculine": [
+   576,
+   256
+  ],
+  "clothing/hoodedJacket/feminine": [
+   640,
+   256
+  ],
+  "collar/hoodedJacket/feminine": [
+   704,
+   256
+  ],
+  "clothing/hoodedJacket/masculine": [
+   0,
+   320
+  ],
+  "collar/hoodedJacket/masculine": [
+   64,
+   320
+  ],
+  "clothing/vest/feminine": [
+   128,
+   320
+  ],
+  "collar/vest/feminine": [
+   192,
+   320
+  ],
+  "clothing/vest/masculine": [
+   256,
+   320
+  ],
+  "collar/vest/masculine": [
+   320,
+   320
+  ],
+  "eyes/round": [
+   384,
+   320
+  ],
+  "eyes/almond": [
+   448,
+   320
+  ],
+  "eyes/sharp": [
+   512,
+   320
+  ],
+  "eyes/relaxed": [
+   576,
+   320
+  ],
+  "eyes/bright": [
+   640,
+   320
+  ],
+  "eyes/deep": [
+   704,
+   320
+  ],
+  "eyes/closed": [
+   0,
+   384
+  ],
+  "eyes/happy": [
+   64,
+   384
+  ],
+  "brows/soft": [
+   128,
+   384
+  ],
+  "brows/tapered": [
+   192,
+   384
+  ],
+  "brows/arched": [
+   256,
+   384
+  ],
+  "brows/straight": [
+   320,
+   384
+  ],
+  "brows/light": [
+   384,
+   384
+  ],
+  "brows/full": [
+   448,
+   384
+  ],
+  "brows/thick": [
+   512,
+   384
+  ],
+  "nose/button": [
+   576,
+   384
+  ],
+  "nose/soft": [
+   640,
+   384
+  ],
+  "nose/pointed": [
+   704,
+   384
+  ],
+  "nose/straight": [
+   0,
+   448
+  ],
+  "nose/broad": [
+   64,
+   448
+  ],
+  "mouth/smile": [
+   128,
+   448
+  ],
+  "mouth/gentle": [
+   192,
+   448
+  ],
+  "mouth/smirk": [
+   256,
+   448
+  ],
+  "mouth/neutral": [
+   320,
+   448
+  ],
+  "mouth/calm": [
+   384,
+   448
+  ],
+  "mouth/grin": [
+   448,
+   448
+  ],
+  "mouth/singing": [
+   512,
+   448
+  ],
+  "marks/freckles": [
+   576,
+   448
+  ],
+  "facialHair/stubble": [
+   640,
+   448
+  ],
+  "facialHair/goatee": [
+   704,
+   448
+  ],
+  "facialHair/beard": [
+   0,
+   512
+  ],
+  "glasses/round": [
+   64,
+   512
+  ],
+  "glasses/square": [
+   128,
+   512
+  ],
+  "earrings/hoops": [
+   192,
+   512
+  ],
+  "earrings/studs": [
+   256,
+   512
+  ],
+  "headwear/headband": [
+   320,
+   512
+  ],
+  "headwear/headband@bald": [
+   384,
+   512
+  ],
+  "headwear/beanie": [
+   448,
+   512
+  ],
+  "headwear/beanie@bald": [
+   512,
+   512
+  ],
+  "mask/beanie/front": [
+   576,
+   512
+  ],
+  "mask/beanie/back": [
+   640,
+   512
+  ],
+  "brows/worried": [
+   704,
+   512
+  ],
+  "mouth/frown": [
+   0,
+   576
+  ]
+ }
+}

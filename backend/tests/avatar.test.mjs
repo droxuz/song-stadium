@@ -1,144 +1,213 @@
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { test } from 'node:test';
-import {
-    AVATAR_HEIGHT, AVATAR_PARTS, AVATAR_WIDTH, avatarCode, drawAvatar, parseAvatar, randomAvatar,
-} from '../../frontend/song-stadium-web/src/lib/avatar.ts';
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { buildAtlasModule } from "../../frontend/song-stadium-web/scripts/build-avatar-atlas.mjs";
 
-test('avatar codes round-trip, and missing or out-of-range parts fall back to the first option', () => {
-    assert.equal(avatarCode(parseAvatar('5-6-7-4-5-3-6-1')), '5-6-7-4-5-3-6-1');
-    assert.equal(avatarCode(parseAvatar('5-6-7-4-5-3-6')), '5-6-7-4-5-3-6-0', 'codes from before body types are type A');
-    assert.equal(avatarCode(parseAvatar('1-99-2--1-1.5-x-3-2')), '1-0-2-0-1-0-0-0');
-    for (const invalid of [undefined, null, 7, {}, '', 'length']) {
-        assert.equal(avatarCode(parseAvatar(invalid)), '0-0-0-0-0-0-0-0');
-    }
-    for (let i = 0; i < 50; i++) {
-        const code = avatarCode(randomAvatar());
-        assert.equal(avatarCode(parseAvatar(code)), code);
-    }
-});
+const web = new URL("../../frontend/song-stadium-web/", import.meta.url);
+const load = (name) => import(new URL(`src/lib/avatar/${name}.ts`, web));
+const { ASSETS } = await load("assets");
+const { SPRITES, SPRITE_SIZE: N, PALETTE_SLOTS } = await load("atlas.data");
+const { getSprite } = await load("atlas");
+const { compositeLayers, composeAvatar } = await load("compose");
+const { AVATAR_FIELDS, AVATAR_OPTIONS, avatarCode, DEFAULT_AVATAR, isAvatarCode, parseAvatar } = await load("config");
+const { LAYER_ORDER, resolveLayers } = await load("layers");
+const { FACE_PRESETS, shuffledAvatar, withMood } = await load("state");
 
-test('every avatar option draws inside the sprite and looks different from its siblings', () => {
-    const base = parseAvatar(undefined);
-    for (const [part, options] of Object.entries(AVATAR_PARTS)) {
-        const drawings = options.map((_, index) => drawAvatar({ ...base, [part]: index }));
-        for (const run of drawings.flat()) {
-            assert.ok(run.x >= 0 && run.x + run.width <= AVATAR_WIDTH && run.y >= 0 && run.y < AVATAR_HEIGHT);
-        }
-        assert.equal(new Set(drawings.map(drawing => JSON.stringify(drawing))).size, options.length, part);
-    }
-});
+/** The eight reference portraits, rebuilt from library parts. */
+const REFERENCE_AVATARS = [
+    { name: "Curls and headband", config: { ...DEFAULT_AVATAR, body: "feminine", faceShape: "round", skin: "umber", eyes: "almond", eyeColor: "dark", brows: "tapered", nose: "soft", mouth: "gentle", hair: "curly", hairColor: "black", clothing: "jacket", clothingColor: "olive", innerColor: "charcoal", earrings: "hoops", headwear: "headband", headwearColor: "gold", freckles: false } },
+    { name: "Ginger waves", config: { ...DEFAULT_AVATAR } },
+    { name: "Side braid", config: { ...DEFAULT_AVATAR, faceShape: "round", skin: "honey", eyes: "almond", eyeColor: "brown", brows: "full", nose: "soft", mouth: "gentle", freckles: false, hair: "braided", hairColor: "espresso", clothing: "shirt", clothingColor: "teal", glasses: "round" } },
+    { name: "Lilac layers", config: { ...DEFAULT_AVATAR, faceShape: "heart", skin: "ivory", eyes: "sharp", eyeColor: "violet", brows: "arched", nose: "pointed", mouth: "smirk", freckles: false, hair: "long", hairColor: "lilac", clothing: "tee", clothingColor: "plum" } },
+    { name: "Flannel", config: { ...DEFAULT_AVATAR, body: "masculine", faceShape: "square", skin: "tan", eyes: "relaxed", eyeColor: "brown", brows: "straight", nose: "straight", mouth: "neutral", freckles: false, facialHair: "stubble", hair: "medium", hairColor: "brown", clothing: "flannel", clothingColor: "red" } },
+    { name: "Beanie", config: { ...DEFAULT_AVATAR, body: "masculine", faceShape: "square", skin: "espresso", eyes: "deep", eyeColor: "dark", brows: "full", nose: "broad", mouth: "calm", freckles: false, facialHair: "goatee", hair: "coils", hairColor: "jet", clothing: "jacket", clothingColor: "camel", innerColor: "charcoal", headwear: "beanie", headwearColor: "mustard" } },
+    { name: "Denim", config: { ...DEFAULT_AVATAR, body: "masculine", faceShape: "square", skin: "rose", eyes: "bright", eyeColor: "blue", brows: "light", nose: "straight", mouth: "grin", freckles: false, hair: "short", hairColor: "blonde", clothing: "hoodedJacket", clothingColor: "denim", innerColor: "grey" } },
+    { name: "Vest", config: { ...DEFAULT_AVATAR, body: "masculine", faceShape: "broad", skin: "bronze", eyes: "relaxed", eyeColor: "brown", brows: "thick", nose: "broad", mouth: "neutral", freckles: false, facialHair: "beard", hair: "slick", hairColor: "silver", clothing: "vest", clothingColor: "maroon", innerColor: "cream", glasses: "square" } },
+];
 
-test('an afro never shows above the brim of a toque or cap', () => {
-    const indexOf = (part, name) => AVATAR_PARTS[part].findIndex(option => option.name === name);
-    const hairColors = AVATAR_PARTS.hairColor[0].colors;
-    const hairRows = gear => drawAvatar({ ...parseAvatar(undefined), hair: indexOf('hair', 'Afro'), gear: indexOf('gear', gear) })
-        .filter(run => hairColors.includes(run.fill)).map(run => run.y);
+const FACE_LAYERS = ["head", "ears", "marks", "facialHair", "brows", "eyes", "nose", "mouth"];
+const HAIR_LAYERS = ["hairBack", "hairFront"];
+const avatar = (changes) => ({ ...DEFAULT_AVATAR, ...changes });
+const draw = (config) => compositeLayers(resolveLayers(config));
+const only = (config, names) => resolveLayers(config).filter((layer) => names.includes(layer.name));
+const covers = (pixels, spriteId) => getSprite(spriteId).every((index, i) => !index || pixels[i]);
 
-    for (const hat of ['Toque', 'Cap']) {
-        assert.ok(hairRows(hat).length > 0, `${hat} hides the hair completely`);
-        assert.ok(Math.min(...hairRows(hat)) >= 14, `hair clips through the ${hat}`);
-    }
-    for (const gear of ['None', 'Headphones', 'Shades', 'Glasses']) assert.equal(Math.min(...hairRows(gear)), 0, gear);
-});
-
-function relativeLuminance(hex) {
-    const channels = [1, 3, 5].map(i => {
-        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+/** Every combination of the listed fields, on top of the default avatar. */
+function* combinations(fields, base = {}) {
+    const [field, ...rest] = fields;
+    if (!field) { yield avatar(base); return; }
+    for (const value of AVATAR_OPTIONS[field]) yield* combinations(rest, { ...base, [field]: value });
 }
 
-/** Every option of every part on both body types, plus both moods. */
-function everyDrawing() {
-    return AVATAR_PARTS.body.flatMap((_, body) => {
-        const base = { ...parseAvatar(undefined), body };
-        return [
-            ...Object.entries(AVATAR_PARTS).flatMap(([part, options]) =>
-                options.map(({ name }, index) => ({ label: `${part} ${name}`, runs: drawAvatar({ ...base, [part]: index }) }))),
-            ...['happy', 'sad'].map(mood => ({ label: mood, runs: drawAvatar(base, mood) })),
-        ];
-    });
-}
-
-test('the avatar grid is 48x64, ends at the elbows, and the sprite crops match it', async () => {
-    assert.deepEqual([AVATAR_WIDTH, AVATAR_HEIGHT], [48, 64]);
-    const sprite = await readFile(new URL('../../frontend/song-stadium-web/src/app/components/AvatarSprite.tsx', import.meta.url), 'utf8');
-    assert.match(sprite, /full: `0 0 \$\{AVATAR_WIDTH\} \$\{AVATAR_HEIGHT\}`/);
-    assert.match(sprite, /head: "2 0 44 39"/);
-    assert.match(sprite, /top: "0 34 48 30"/);
-    for (const { label, runs } of everyDrawing()) {
-        assert.ok(runs.every(run => run.x >= 0 && run.x + run.width <= 48 && run.y >= 0), `${label} stays inside the grid`);
-        assert.equal(Math.max(...runs.map(run => run.y)), 63, `${label} reaches the last row`);
-    }
-});
-
-test('option names and order are unchanged, so saved codes keep their meaning', () => {
-    const names = Object.fromEntries(Object.entries(AVATAR_PARTS).map(([part, options]) => [part, options.map(({ name }) => name)]));
-    assert.deepEqual(Object.entries(names), [
-        ['skin', ['Porcelain', 'Peach', 'Honey', 'Bronze', 'Umber', 'Espresso']],
-        ['hair', ['Fade', 'Afro', 'Curls', 'Long', 'Bun', 'Braids', 'Bald']],
-        ['hairColor', ['Black', 'Brown', 'Ginger', 'Blonde', 'Silver', 'Pink', 'Blue', 'Green']],
-        ['face', ['Smile', 'Grin', 'Wink', 'Chill', 'Singing']],
-        ['gear', ['None', 'Headphones', 'Toque', 'Cap', 'Shades', 'Glasses']],
-        ['top', ['Tee', 'Hoodie', 'Jersey', 'Puffer']],
-        ['topColor', ['Red', 'Amber', 'Teal', 'Blue', 'Violet', 'Black', 'Cream']],
-        ['body', ['Type A', 'Type B']],
-    ]);
-});
-
-test('every colour option has six tones in order, and keeps its original base and shade', () => {
-    const originals = {
-        skin: ['#ffdcc2 #e8b296', '#f5bf96 #d6956c', '#dc9f68 #b87a48', '#b87547 #925631', '#8a5234 #683a24', '#6b4031 #4c2c22'],
-        hairColor: ['#3a3252 #28213c', '#6e4030 #4d2a22', '#d2602c #a04420', '#f5cd6e #cf9c42', '#d8d4e8 #a8a2c4', '#ff6a9d #cc3f74', '#4fb4ff #2c7fd0', '#53cf8e #2f9a66'],
-        topColor: ['#e23b5a #a82245', '#ffb648 #d0822c', '#2fbfae #1c8a84', '#3f8bf0 #2a60ba', '#9a63e0 #6e40ae', '#453b66 #2f284a', '#f2e4d0 #cbb49c'],
-    };
-    for (const [part, pairs] of Object.entries(originals)) {
-        assert.deepEqual(AVATAR_PARTS[part].map(({ colors }) => colors.slice(0, 2).join(' ')), pairs, part);
-        for (const { name, colors } of AVATAR_PARTS[part]) {
-            assert.equal(colors.length, 6, `${part} ${name}`);
-            const [base, shade, light, deep, outline, shine] = colors.map(relativeLuminance);
-            assert.ok(shine > light && light > base && base > shade && shade > deep && deep > outline, `${part} ${name} runs from shine to outline`);
-        }
-    }
-});
-
-test('skin, hair and tops each show all of their tones', () => {
-    const base = parseAvatar(undefined);
-    const assertShows = (avatar, colors, label) => {
-        const fills = new Set(drawAvatar(avatar).map(run => run.fill));
-        for (const colour of colors) assert.ok(fills.has(colour), `${label} shows ${colour}`);
-    };
-    AVATAR_PARTS.skin.forEach(({ name, colors }, skin) => assertShows({ ...base, skin }, colors, name));
-    AVATAR_PARTS.hair.forEach(({ name }, hair) => {
-        if (name !== 'Bald') assertShows({ ...base, hair }, AVATAR_PARTS.hairColor[0].colors, name);
-    });
-    AVATAR_PARTS.top.forEach(({ name }, top) => assertShows({ ...base, top }, AVATAR_PARTS.topColor[0].colors, name));
-});
-
-test('the head is narrower than the shoulders, and type B is slimmer than type A in every top', () => {
-    const widthAt = (avatar, row) => {
-        const runs = drawAvatar(avatar).filter(run => run.y === row);
-        return Math.max(...runs.map(run => run.x + run.width)) - Math.min(...runs.map(run => run.x));
-    };
-    const base = parseAvatar(undefined);
-    AVATAR_PARTS.top.forEach(({ name }, top) => {
-        const [typeA, typeB] = [0, 1].map(body => widthAt({ ...base, top, body }, 44));
-        assert.ok(widthAt(base, 27) < typeB && typeB < typeA, `${name}: head < type B < type A`);
-    });
-});
-
-test('the art has detail finer than the old grid', () => {
-    for (const { label, runs } of everyDrawing()) {
-        const blocks = new Map();
-        for (const { x, y, width, fill } of runs) {
-            for (let column = x; column < x + width; column++) {
-                const key = `${column >> 1}:${y >> 1}`;
-                blocks.set(key, (blocks.get(key) ?? new Set()).add(fill));
+/** Sizes of transparent areas that are fully closed in by the character. */
+function enclosedGaps(pixels) {
+    const seen = new Uint8Array(N * N), gaps = [];
+    for (let start = 0; start < N * N; start++) {
+        if (pixels[start] || seen[start]) continue;
+        const queue = [start];
+        let size = 0, open = false;
+        seen[start] = 1;
+        while (queue.length) {
+            const at = queue.pop(), x = at % N, y = (at / N) | 0;
+            size++;
+            if (x === 0 || y === 0 || x === N - 1 || y === N - 1) open = true;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const u = x + dx, v = y + dy, to = v * N + u;
+                if (u < 0 || v < 0 || u >= N || v >= N || pixels[to] || seen[to]) continue;
+                seen[to] = 1;
+                queue.push(to);
             }
         }
-        const mixed = [...blocks.values()].filter(fills => fills.size > 1).length;
-        assert.ok(mixed / blocks.size >= 0.15, `${label}: ${mixed} of ${blocks.size} 2x2 blocks have more than one colour`);
+        if (!open) gaps.push({ size, x: start % N, y: (start / N) | 0 });
     }
+    return gaps;
+}
+
+test("removing all hair leaves a complete head", () => {
+    for (const config of combinations(["body", "faceShape", "clothing"], { hair: "none" })) {
+        const pixels = draw(config);
+        assert.ok(covers(pixels, `head/${config.faceShape}`) && covers(pixels, "ears/default") && covers(pixels, `neck/${config.body}`), avatarCode(config));
+        assert.deepEqual(only(config, HAIR_LAYERS), []);
+    }
+});
+
+test("removing clothing leaves a complete body", () => {
+    for (const config of combinations(["body", "faceShape", "hair"], { clothing: "none" })) {
+        const pixels = draw(config);
+        assert.ok(covers(pixels, `torso/${config.body}`) && covers(pixels, `neck/${config.body}`), avatarCode(config));
+        for (let y = 56; y < N; y++) {
+            const row = [...pixels.subarray(y * N, y * N + N)], first = row.findIndex(Boolean), last = row.findLastIndex(Boolean);
+            assert.ok(row.slice(first, last).every(Boolean), `gap across the torso on row ${y}`);
+        }
+    }
+});
+
+test("clothing always covers the shoulders beneath it", () => {
+    const skin = PALETTE_SLOTS.map((slot) => slot.startsWith("skin."));
+    for (const config of combinations(["body", "clothing"], { hair: "none" })) {
+        if (config.clothing === "none") continue;
+        const pixels = draw(config);
+        for (let y = 50; y < N; y++) for (let x = 0; x < N; x++) if (Math.abs(x - 31) > 14) assert.ok(!skin[pixels[y * N + x]], `${config.clothing}/${config.body} shows skin at ${x},${y}`);
+    }
+});
+
+test("switching hairstyles does not change facial geometry", () => {
+    for (const { config } of REFERENCE_AVATARS) {
+        const face = compositeLayers(only(config, FACE_LAYERS));
+        for (const hair of ASSETS.hair) assert.deepEqual(compositeLayers(only({ ...config, hair }, FACE_LAYERS)), face);
+    }
+});
+
+test("switching face parts does not change hair geometry or the head outline", () => {
+    for (const hair of ASSETS.hair) {
+        const before = compositeLayers(only(avatar({ hair }), HAIR_LAYERS));
+        for (const preset of Object.values(FACE_PRESETS)) {
+            assert.deepEqual(compositeLayers(only(avatar({ hair, ...preset }), HAIR_LAYERS)), before);
+        }
+    }
+    const outline = (config) => draw(config).map((index) => (index ? 1 : 0));
+    for (const faceShape of ASSETS.faceShape) {
+        const plain = outline(avatar({ faceShape, hair: "none", clothing: "none" }));
+        for (const field of ["eyes", "brows", "nose", "mouth"]) {
+            for (const value of ASSETS[field]) assert.deepEqual(outline(avatar({ faceShape, hair: "none", clothing: "none", [field]: value })), plain, `${field} ${value} leaves the ${faceShape} face`);
+        }
+    }
+});
+
+test("drawing never edits the sprites underneath", () => {
+    const hash = () => createHash("sha256").update(Buffer.concat(Object.keys(SPRITES).map((id) => Buffer.from(getSprite(id))))).digest("hex");
+    const before = hash();
+    for (let seed = 0; seed < 500; seed++) draw(shuffledAvatar(seed));
+    assert.equal(hash(), before);
+});
+
+test("hair sits on the head and can fall over clothing", () => {
+    for (const hair of ASSETS.hair) {
+        if (hair === "none") continue;
+        const bare = PALETTE_SLOTS.map((slot) => slot.startsWith("skin."));
+        const pixels = draw(avatar({ hair }));
+        assert.ok(!pixels.subarray(0, N * 10).some((index) => bare[index]), `${hair} lets the scalp show`);
+    }
+    for (const hair of ["wavy", "long", "straight", "braided"]) {
+        const cloth = getSprite("clothing/tee/feminine");
+        assert.ok(getSprite(`hairFront/${hair}`).some((index, i) => index && cloth[i]), hair);
+    }
+    assert.ok(LAYER_ORDER.indexOf("hairBack") < LAYER_ORDER.indexOf("clothing") && LAYER_ORDER.indexOf("hairFront") > LAYER_ORDER.indexOf("mouth"));
+});
+
+test("all layers share one pixel grid", () => {
+    const atlas = JSON.parse(readFileSync(new URL("public/avatar/avatar-atlas.json", web), "utf8"));
+    assert.equal(atlas.cell, N);
+    for (const [x, y] of Object.values(atlas.sprites)) assert.ok(x % N === 0 && y % N === 0);
+    for (const id of Object.keys(SPRITES)) assert.equal(getSprite(id).length, N * N);
+    for (const config of combinations(["faceShape"])) for (const { offset } of resolveLayers(config)) assert.ok(Number.isInteger(offset.x) && Number.isInteger(offset.y));
+});
+
+test("every option in the library has its sprite", () => {
+    const named = { faceShape: "head", eyes: "eyes", brows: "brows", nose: "nose", mouth: "mouth", facialHair: "facialHair", hair: "hairFront", glasses: "glasses", earrings: "earrings", headwear: "headwear" };
+    for (const [field, folder] of Object.entries(named)) for (const id of ASSETS[field]) if (id !== "none") assert.ok(`${folder}/${id}` in SPRITES, `${folder}/${id}`);
+    for (const body of ASSETS.body) for (const id of ASSETS.clothing) if (id !== "none") assert.ok(`clothing/${id}/${body}` in SPRITES);
+});
+
+test("the same configuration always produces the same pixels", () => {
+    for (let seed = 0; seed < 200; seed++) {
+        const config = shuffledAvatar(seed), reordered = Object.fromEntries(Object.entries(config).reverse());
+        assert.deepEqual(shuffledAvatar(seed), config);
+        assert.equal(avatarCode(reordered), avatarCode(config));
+        assert.deepEqual(composeAvatar(reordered), composeAvatar(config));
+    }
+});
+
+test("every pixel is fully opaque or fully transparent, in a known colour", () => {
+    for (let seed = 0; seed < 300; seed++) {
+        const rgba = composeAvatar(shuffledAvatar(seed));
+        for (let i = 3; i < rgba.length; i += 4) assert.ok(rgba[i] === 0 || rgba[i] === 255);
+        assert.ok(!draw(shuffledAvatar(seed)).includes(PALETTE_SLOTS.indexOf("mask")));
+    }
+});
+
+test("no unintended holes in any outfit", () => {
+    let count = 0;
+    const bad = new Map();
+    for (const config of combinations(["body", "faceShape", "hair", "clothing", "headwear", "glasses"])) {
+        count++;
+        for (const gap of enclosedGaps(draw(config))) if (gap.size < 14) bad.set(`${config.hair} + ${config.clothing} + ${config.body} + ${config.headwear} at ${gap.x},${gap.y}`, gap.size);
+    }
+    assert.deepEqual([...bad].slice(0, 12), [], `${bad.size} kinds of hole in ${count} outfits`);
+});
+
+test("saved avatar codes round-trip, and anything else becomes a valid avatar", () => {
+    for (let seed = 0; seed < 200; seed++) {
+        const config = shuffledAvatar(seed), code = avatarCode(config);
+        assert.ok(isAvatarCode(code));
+        assert.deepEqual(parseAvatar(code), config);
+    }
+    const count = AVATAR_FIELDS.length;
+    for (const input of [undefined, null, 7, {}, "", "length", "2-1-0-0-3-1-4-1-0-2", Array(count).fill("99").join("-"), Array(count).fill("x").join("-")]) {
+        assert.deepEqual(parseAvatar(input), DEFAULT_AVATAR);
+    }
+    const oneBad = avatarCode(DEFAULT_AVATAR).split("-").with(2, "99").join("-");
+    assert.deepEqual(parseAvatar(oneBad), DEFAULT_AVATAR, "only the bad part falls back");
+});
+
+test("moods change the expression and nothing else", () => {
+    for (const { config } of REFERENCE_AVATARS) {
+        for (const mood of ["happy", "sad"]) {
+            const changed = AVATAR_FIELDS.filter((field) => withMood(config, mood)[field] !== config[field]);
+            assert.ok(changed.length && changed.every((field) => ["eyes", "brows", "mouth"].includes(field)), `${mood}: ${changed}`);
+        }
+    }
+});
+
+test("the avatar is cut off flat at the chest, with nothing but clothing and long hair on the last row", () => {
+    for (const config of combinations(["body", "clothing", "hair"])) {
+        if (config.clothing === "none") continue;
+        const row = [...draw(config).subarray(-N)], first = row.findIndex(Boolean), last = row.findLastIndex(Boolean);
+        for (const index of row.slice(first, last + 1)) assert.match(PALETTE_SLOTS[index], /^(cloth|inner|hair)\./, avatarCode(config));
+    }
+});
+
+test("the generated data matches the atlas PNG", () => {
+    assert.equal(readFileSync(new URL("src/lib/avatar/atlas.data.ts", web), "utf8").replaceAll("\r\n", "\n"), buildAtlasModule());
 });

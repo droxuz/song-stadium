@@ -3,7 +3,7 @@ import { memo } from "react";
 type Rect = [x: number, y: number, width: number, height: number, fill: string];
 
 // The booth seen straight on at eye level, so only front faces show and each top is a thin lit edge.
-// One of these pixels is one avatar pixel. listening-room.css sizes the booth from WIDTH.
+// listening-room.css sizes the booth from WIDTH.
 // Rects are painted in order, later ones on top.
 const WIDTH = 58;
 const HEIGHT = 24;

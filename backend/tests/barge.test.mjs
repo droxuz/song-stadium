@@ -50,9 +50,9 @@ function parseCssConfig() {
     assert.ok(narrowBargeRule, 'narrow .lr-barge rule');
     const narrowDeckRows = Number(narrowBargeRule.match(/--lr-deck-rows:\s*(\d+);/)?.[1]);
     const narrowAvatarWidth = Number(css.match(/@media \(max-width: 860px\) \{[\s\S]*?\.lr-stage-player \{ --lr-avatar-width: (\d+)px; \}/)?.[1]);
-    const avatarClamp = css.match(/\n\.lr-stage-player \{ --lr-avatar-width: clamp\((\d+)px, (\d+)vw, (\d+)px\);/)?.slice(1).map(Number);
+    const avatarClamp = css.match(/\n\.lr-stage-player \{ --lr-avatar-width: round\(down, clamp\((\d+)px, (\d+)vw, (\d+)px\), 64px\);/)?.slice(1).map(Number);
     assert.ok(avatarClamp, 'desktop avatar width clamp');
-    const avatarLift = Number(css.match(/\n\.lr-stage-avatar \{ width: var\(--lr-avatar-width\); aspect-ratio: 48 \/ 64; margin-bottom: calc\(var\(--lr-avatar-width\) \* (\d+) \/ 48\); \}/)?.[1]);
+    const avatarLift = Number(css.match(/\n\.lr-stage-avatar \{ width: var\(--lr-avatar-width\); aspect-ratio: 1; margin-bottom: calc\(var\(--lr-avatar-width\) \* (\d+) \/ 64\); \}/)?.[1]);
     assert.ok(avatarLift > 0, 'avatar stands above the deck, behind its booth');
 
     const rippleRule = css.match(/\.lr-ripples \{ animation: lr-ripple ([\d.]+)s steps\((\d+)\) infinite; \}/);
@@ -198,7 +198,7 @@ test('every StagePlayer has one decorative DJ booth beside the avatar box, not i
     assert.doesNotMatch(djBoothTsx, /lr-avatar/, 'the silhouette styles must not reach the booth');
 
     assert.equal((stageTsx.match(/<DjBooth \/>/g) ?? []).length, 1);
-    assert.match(stageTsx, /<div className="lr-stage-avatar">\{code && <AvatarSprite code=\{code\} mood=\{mood\} \/>\}<\/div>\s*<DjBooth \/>\s*<\/section>/);
+    assert.match(stageTsx, /<div className="lr-stage-avatar">\{code && <AvatarSprite code=\{code\} mood=\{mood\} silhouette=\{unknown\} \/>\}<\/div>\s*<DjBooth \/>\s*<\/section>/);
 });
 
 test('booth shows two edge-on platters with a mixer between them on a table that reaches the deck', () => {
@@ -325,7 +325,7 @@ test('responsive barge geometry keeps square pixels, deck alignment, booth place
         const centreW = narrow ? stageW : (compact ? 480 : 560);
         const sideW = narrow ? (stageW - gap) / 2 : (stageW - centreW - gap * 2) / 2;
         const [minAvatar, avatarVw, maxAvatar] = cfg.avatarClamp;
-        const avatarW = narrow ? cfg.narrowAvatarWidth : Math.min(maxAvatar, Math.max(minAvatar, avatarVw / 100 * vw));
+        const avatarW = narrow ? cfg.narrowAvatarWidth : Math.floor(Math.min(maxAvatar, Math.max(minAvatar, avatarVw / 100 * vw)) / 64) * 64;
         const leftAvatarCenter = stageLeft + sideW / 2;
         const leftAvatarLeft = leftAvatarCenter - avatarW / 2;
         const rightAvatarRight = vw - leftAvatarLeft;
@@ -342,11 +342,11 @@ test('responsive barge geometry keeps square pixels, deck alignment, booth place
         const ratio = l.boothW / l.avatarW;
         assert.ok(ratio >= 1.1 && ratio <= 1.25, `${vw}x${vh}: booth is ${ratio} avatar widths`);
         assert.ok(l.boothLeft >= l.stageLeft && l.boothLeft + l.boothW <= l.stageLeft + l.sideW, `${vw}x${vh}: booth stays in its side column`);
-        const topRow = 64 + cfg.avatarLift - l.boothH / (l.avatarW / 48);
+        const topRow = 64 + cfg.avatarLift - l.boothH / (l.avatarW / 64);
         assert.ok(topRow >= 48 && topRow <= 54, `${vw}x${vh}: booth starts at avatar row ${topRow}`);
         // A 12px hop must not lift the cut-off edge (below row 63) over the deck bodies, the lowest solid edge in front of them.
-        const deckRow = topRow + booth.deck[0].y;
-        assert.ok(64 - 12 / (l.avatarW / 48) >= deckRow, `${vw}x${vh}: the cut-off edge stays hidden while hopping`);
+        const deckRow = topRow + booth.deck[0].y * (l.boothW / booth.width) / (l.avatarW / 64);
+        assert.ok(64 - 12 / (l.avatarW / 64) >= deckRow, `${vw}x${vh}: the cut-off edge stays hidden while hopping`);
     }
 
     for (const [vw, vh] of [[1280, 800], [1920, 1080]]) {

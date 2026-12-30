@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { CLOTHING_PALETTES } from '../../frontend/song-stadium-web/src/lib/avatar/palettes.ts';
 
 const componentsDir = new URL('../../frontend/song-stadium-web/src/app/components/', import.meta.url);
 const [
@@ -14,7 +15,6 @@ const [
     globalsCss,
     previewCss,
     skylineTs,
-    avatarTs,
 ] = await Promise.all([
     readFile(new URL('Barge.tsx', componentsDir), 'utf8'),
     readFile(new URL('DjBooth.tsx', componentsDir), 'utf8'),
@@ -26,7 +26,6 @@ const [
     readFile(new URL('../../frontend/song-stadium-web/src/app/globals.css', import.meta.url), 'utf8'),
     readFile(new URL('../../frontend/song-stadium-web/src/app/dev/game/preview.css', import.meta.url), 'utf8'),
     readFile(new URL('../../frontend/song-stadium-web/src/lib/pixel-skyline.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../../frontend/song-stadium-web/src/lib/avatar.ts', import.meta.url), 'utf8'),
 ]);
 
 function stripComments(css) {
@@ -240,14 +239,13 @@ test('DjBooth dark area, backdrop contrast, and edge contrast against dark avata
     }
 
     // Light grey top edges stay visually distinct from dark avatar tops and dark equipment bodies.
-    const blackTopHex = avatarTs.match(/\{ name: "Black", colors: \["(#[0-9a-f]{6})"(?:, "#[0-9a-f]{6}"){5}\] \}/)?.[1];
-    assert.ok(blackTopHex, 'Black avatar top colour found');
+    const darkTopHex = CLOTHING_PALETTES.olive[1];
     const tableEdge = table.find(r => r.y === Math.min(...table.map(t => t.y)) && r.w === 58 && r.h === 1)?.fill;
     const deckEdge = deck.find(r => r.y === Math.min(...deck.map(d => d.y)) && r.h === 1)?.fill;
     const mixerEdge = mixer.find(r => r.y === Math.min(...mixer.map(m => m.y)) && r.h === 1)?.fill;
     for (const [edge, body] of [[tableEdge, table[0].fill], [deckEdge, deck[0].fill], [mixerEdge, mixer[0].fill]]) {
         assert.ok(edge, 'top edge rect present');
-        assert.ok(relativeLuminance(edge) > relativeLuminance(blackTopHex) * 3, `${edge} reads brighter than dark top ${blackTopHex}`);
+        assert.ok(relativeLuminance(edge) > relativeLuminance(darkTopHex) * 3, `${edge} reads brighter than dark top ${darkTopHex}`);
         assert.ok(contrastRatio(edge, body) >= 3, `${edge} separates from body ${body}`);
     }
 });
@@ -260,7 +258,7 @@ test('every StagePlayer gets a booth, Stage is unchanged, and error screen has n
     assert.equal((stageTsx.match(/<DjBooth \/>/g) ?? []).length, 1);
     assert.match(
         stageTsx,
-        /<div className="lr-stage-avatar">\{code && <AvatarSprite code=\{code\} mood=\{mood\} \/>\}<\/div>\s*<DjBooth \/>\s*<\/section>/,
+        /<div className="lr-stage-avatar">\{code && <AvatarSprite code=\{code\} mood=\{mood\} silhouette=\{unknown\} \/>\}<\/div>\s*<DjBooth \/>\s*<\/section>/,
     );
 
     // MatchScreen renders you, searching ??? silhouette, and found rival through StagePlayer.
@@ -312,11 +310,11 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
     }
 
     // Parse layout values directly from CSS.
-    const avatarClamp = playerRule.match(/--lr-avatar-width:\s*clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\);/)?.slice(1).map(Number);
+    const avatarClamp = playerRule.match(/--lr-avatar-width:\s*round\(down,\s*clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\),\s*64px\);/)?.slice(1).map(Number);
     assert.ok(avatarClamp, 'desktop avatar clamp defined on .lr-stage-player');
     assert.match(avatarRule, /\bwidth:\s*var\(--lr-avatar-width\)\s*;/);
-    assert.match(avatarRule, /\baspect-ratio:\s*48\s*\/\s*64\s*;/);
-    const avatarLift = Number(avatarRule.match(/\bmargin-bottom:\s*calc\(var\(--lr-avatar-width\) \* (\d+) \/ 48\);/)?.[1]);
+    assert.match(avatarRule, /\baspect-ratio:\s*1\s*;/);
+    const avatarLift = Number(avatarRule.match(/\bmargin-bottom:\s*calc\(var\(--lr-avatar-width\) \* (\d+) \/ 64\);/)?.[1]);
     assert.ok(avatarLift > 0, 'avatar lift parsed from CSS');
 
     const boothScale = boothRule.match(/\bwidth:\s*calc\(var\(--lr-avatar-width\) \* (\d+) \/ (\d+)\);/)?.slice(1).map(Number);
@@ -328,7 +326,7 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
     const narrow = blockBody(cleanCss, /@media\s*\(max-width:\s*860px\)\s*\{/);
     assert.ok(narrow, 'narrow media query exists');
     const narrowAvatarW = Number(narrow.match(/\.lr-stage-player\s*\{\s*--lr-avatar-width:\s*(\d+)px;\s*\}/)?.[1]);
-    assert.equal(narrowAvatarW, 100, 'narrow avatar width is 100px');
+    assert.equal(narrowAvatarW % 64, 0, 'narrow avatar width keeps whole-number pixels');
     assert.doesNotMatch(narrow, /\.lr-dj-booth\b/);
 
     const hopPx = Number(blockBody(cleanCss, /@keyframes\s+lr-hop\s*\{/)?.match(/translateY\(-(\d+)px\)/)?.[1]);
@@ -341,8 +339,9 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         }
         return booth.height;
     };
-    // One booth pixel is one avatar pixel.
-    const avatarOffsetBoothPx = (booth.width - 48) / 2;
+    // The avatar's 64 columns span this many booth pixels, centred.
+    const avatarBoothPx = boothScale[1];
+    const boothCol = avatarCol => (booth.width - avatarBoothPx) / 2 + avatarCol * avatarBoothPx / 64;
 
     for (const [vw, vh] of [[1920, 1080], [1280, 800], [1050, 800], [861, 800], [768, 1024], [375, 667]]) {
         const narrowScreen = vw <= 860;
@@ -354,8 +353,9 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         const centreW = narrowScreen ? stageW : (compact ? 480 : 560);
         const sideW = narrowScreen ? (stageW - gap) / 2 : (stageW - centreW - gap * 2) / 2;
         const [minA, vwA, maxA] = avatarClamp;
-        const avatarW = narrowScreen ? narrowAvatarW : Math.min(maxA, Math.max(minA, (vwA / 100) * vw));
-        const avatarPx = avatarW / 48;
+        const avatarW = narrowScreen ? narrowAvatarW : Math.floor(Math.min(maxA, Math.max(minA, (vwA / 100) * vw)) / 64) * 64;
+        const avatarPx = avatarW / 64;
+        const boothPx = avatarW / avatarBoothPx;
         const boothW = avatarW * boothScale[0] / boothScale[1];
         const boothH = boothW * booth.height / booth.width;
 
@@ -372,15 +372,15 @@ test('CSS stacking, static booth rules, and responsive placement hold across all
         const topRow = 64 + avatarLift - boothH / avatarPx;
         assert.ok(topRow >= 48 && topRow <= 54, `${vw}x${vh}: top row ${topRow}`);
 
-        // The avatar is cut off below row 63. During a happy hop that edge (cols 1..46) stays behind the booth.
-        for (let avatarCol = 1; avatarCol <= 46; avatarCol++) {
-            const coverRow = topRow + boothMinRowAtCol(avatarOffsetBoothPx + avatarCol);
+        // The avatar is cut off below row 63. During a happy hop that edge (cols 1..62) stays behind the booth.
+        for (let avatarCol = 1; avatarCol <= 62; avatarCol++) {
+            const coverRow = topRow + boothMinRowAtCol(Math.floor(boothCol(avatarCol))) * boothPx / avatarPx;
             assert.ok(64 - hopPx / avatarPx >= coverRow, `${vw}x${vh}: hopped edge stays hidden at col ${avatarCol}`);
         }
 
         // During a sad shake, both arms stay inside the booth horizontally.
-        const shakeBoothPx = shakePx / avatarPx;
-        assert.ok(avatarOffsetBoothPx + 1 - shakeBoothPx >= 0, `${vw}x${vh}: shaken left arm stays behind booth`);
-        assert.ok(avatarOffsetBoothPx + 47 + shakeBoothPx <= booth.width, `${vw}x${vh}: shaken right arm stays behind booth`);
+        const shakeBoothPx = shakePx / boothPx;
+        assert.ok(boothCol(1) - shakeBoothPx >= 0, `${vw}x${vh}: shaken left arm stays behind booth`);
+        assert.ok(boothCol(63) + shakeBoothPx <= booth.width, `${vw}x${vh}: shaken right arm stays behind booth`);
     }
 });

@@ -30,7 +30,7 @@ export function StagePlayer({ name, code, score, mood, shout, unknown = false }:
             <p className="lr-stage-name">{name}</p>
             {score !== undefined && <strong className="lr-stage-score" aria-label={`${score} points`}>{score.toLocaleString()}</strong>}
         </div>
-        <div className="lr-stage-avatar">{code && <AvatarSprite code={code} mood={mood} />}</div>
+        <div className="lr-stage-avatar">{code && <AvatarSprite code={code} mood={mood} silhouette={unknown} />}</div>
         <DjBooth />
     </section>;
 }
