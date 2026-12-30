@@ -7,10 +7,9 @@ import ClueAudio from "./ClueAudio";
 import SongSearch from "./SongSearch";
 import type { SongOption } from "@/lib/song-search";
 import type { ActionResult, GameConnection, PlayerGameView } from "@/lib/game-connection";
-import { avatarCode, parseAvatar } from "@/lib/avatar";
-import { useAvatar } from "@/lib/use-avatar";
+import { CLUES, pointsNow } from "@/lib/points";
 import { ListeningRoom } from "../../components/ListeningRoom";
-import { Stage, StagePlayer } from "../../components/Stage";
+import { Scoreboard } from "../../components/Scoreboard";
 
 export default function GameRoom({ roomId, connection, onRequeue }: {
     roomId: string;
@@ -28,14 +27,13 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
             emit(event, data) { liveSocket.emit(event, data); },
         };
     }, [connection, liveSocket]);
-    const avatar = useAvatar();
     const [game, setGame] = useState<PlayerGameView | null>(null);
     const [songId, setSongId] = useState("");
     const [songQuery, setSongQuery] = useState("");
     const [songs, setSongs] = useState<SongOption[]>([]);
     const [volume, setVolume] = useState(0.5);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<{ text: string; mood: "happy" | "sad" } | null>(null);
+    const [feedback, setFeedback] = useState<{ text: string; good: boolean } | null>(null);
     const [pending, setPending] = useState(false);
     const [cancelled, setCancelled] = useState(false);
     const [requestVersion, setRequestVersion] = useState(0);
@@ -83,7 +81,7 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
             actionPending.current = false;
             setPending(false);
             if (data.roundNumber !== currentRound.current || !data.accepted) {
-                setFeedback({ text: "Too late", mood: "sad" });
+                setFeedback({ text: "Too late", good: false });
                 handleGetState();
                 return;
             }
@@ -91,8 +89,8 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
                 setSongId("");
                 setSongQuery("");
                 setFeedback(data.correct
-                    ? { text: `+${data.score ?? 0}`, mood: "happy" }
-                    : { text: "Nope", mood: "sad" });
+                    ? { text: `+${data.score ?? 0}`, good: true }
+                    : { text: "Nope", good: false });
             }
         }
 
@@ -174,7 +172,7 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
 
     // A wrong guess stings for a moment; a correct one lasts until the next round.
     useEffect(() => {
-        if (feedback?.mood !== "sad") return;
+        if (!feedback || feedback.good) return;
         const timeout = setTimeout(() => setFeedback(null), 1600);
         return () => clearTimeout(timeout);
     }, [feedback]);
@@ -211,10 +209,7 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
     const myScore = game?.scores[game.playerID] ?? 0;
     const opponentScore = game ? Math.max(0, ...Object.entries(game.scores)
         .filter(([id]) => id !== game.playerID).map(([, score]) => score)) : 0;
-    const outcome = myScore > opponentScore ? "won" : myScore < opponentScore ? "lost" : "tie";
-    const moods = {
-        won: { me: "happy", opponent: "sad" }, lost: { me: "sad", opponent: "happy" }, tie: { me: "happy", opponent: "happy" },
-    } as const;
+    const margin = myScore - opponentScore;
     // Covers the controls whenever the player can only wait.
     const overlay = countingDown ? String(startsIn)
         : game?.roundPhase === "reveal" ? "Next round" : game?.finishedRound ? "Waiting for rival" : null;
@@ -227,54 +222,46 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
 
     return (
         <ListeningRoom inGame>
-            <div className="lr-hud">
-                {game && !finished && <div className="lr-clock" data-low={!countingDown && secondsLeft <= 10 || undefined}>
-                    <b role="timer" aria-label="Seconds left">{game.roundPhase === "guessing" ? secondsLeft : "–"}</b>
-                    <span className="lr-rounds" role="img" aria-label={`Round ${game.roundNumber} of 2`}>
-                        {[1, 2].map(round => <i key={round} data-on={round <= game.roundNumber || undefined} />)}
-                    </span>
-                </div>}
-                {game && !finished && <label className="lr-volume" style={{ "--lr-volume-fill": `${Math.round(volume * 100)}%` } as CSSProperties}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3 9v6h4l5 5V4L7 9z" fill="currentColor" />
-                        <path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
-                    <input type="range" min="0" max="100" step="1" aria-label="Volume" value={Math.round(volume * 100)}
-                        onChange={event => setVolume(Number(event.target.value) / 100)} />
-                </label>}
-            </div>
+            {game && !finished && <label className="lr-volume" style={{ "--lr-volume-fill": `${Math.round(volume * 100)}%` } as CSSProperties}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 9v6h4l5 5V4L7 9z" fill="currentColor" />
+                    <path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <input type="range" min="0" max="100" step="1" aria-label="Volume" value={Math.round(volume * 100)}
+                    onChange={event => setVolume(Number(event.target.value) / 100)} />
+            </label>}
 
-            {error && <Stage me={<StagePlayer name="You" code={avatar} mood="sad" />}>
-                <section className="lr-panel lr-ending" aria-label="Game unavailable">
-                    <h1 role="alert">{error}</h1>
-                    <div className="lr-match-actions">
-                        {cancelled && requeueLink}
-                        {!cancelled && socket?.connected && <button type="button" className="lr-primary"
-                            onClick={() => setRequestVersion(version => version + 1)}>Retry</button>}
-                        {homeLink}
-                    </div>
-                </section>
-            </Stage>}
+            {error && <section className="lr-panel lr-ending" aria-label="Game unavailable">
+                <h1 role="alert">{error}</h1>
+                <div className="lr-match-actions">
+                    {cancelled && requeueLink}
+                    {!cancelled && socket?.connected && <button type="button" className="lr-primary"
+                        onClick={() => setRequestVersion(version => version + 1)}>Retry</button>}
+                    {homeLink}
+                </div>
+            </section>}
 
-            {game && <Stage
-                me={<StagePlayer name="You" code={avatar} score={myScore} shout={feedback?.text}
-                    mood={finished ? moods[outcome].me : feedback?.mood} />}
-                opponent={<StagePlayer name="Rival" code={avatarCode(parseAvatar(game.opponentAvatar))} score={opponentScore}
-                    mood={finished ? moods[outcome].opponent : undefined} />}
-            >
-                {finished ? <section className="lr-panel lr-ending" aria-label="Match complete">
-                    <h1>{outcome === "won" ? "You win" : outcome === "lost" ? "You lose" : "Tie"}</h1>
+            {game && <>
+                <Scoreboard myScore={myScore} rivalScore={opponentScore} roundNumber={game.roundNumber}
+                    secondsLeft={game.roundPhase === "guessing" ? secondsLeft : null}
+                    low={game.roundPhase === "guessing" && !countingDown && secondsLeft <= 10} />
+                {finished ? <section className="lr-panel lr-ending" aria-label="Match complete" data-lost={margin < 0 || undefined}>
+                    <h1>{margin > 0 ? "You win" : margin < 0 ? "You lose" : "Tie"}</h1>
+                    {margin !== 0 && <p>By {Math.abs(margin).toLocaleString()} points</p>}
                     <div className="lr-match-actions">{requeueLink}{homeLink}</div>
-                </section> : <section className="lr-panel lr-console" aria-label="Song clue" data-waiting={overlay !== null || undefined}>
+                </section> : <section className="lr-panel lr-console" aria-label="Song clue"
+                    data-waiting={overlay !== null || undefined} data-missed={feedback?.good === false || undefined}>
+                    {feedback && <b className="lr-shout" data-good={feedback.good || undefined} aria-hidden="true">{feedback.text}</b>}
                     {overlay && <div className="lr-overlay" role="status" aria-live="assertive">
+                        {countingDown && <span>Round {game.roundNumber}</span>}
                         <b key={overlay} data-count={countingDown || undefined}>{overlay}</b>
                     </div>}
                     {socket && <ClueAudio key={`${game.roundNumber}:${game.clueIndex}`} socket={socket}
                         roomId={roomId} roundNumber={game.roundNumber} clueIndex={game.clueIndex}
                         disabled={!canAct} volume={volume}
                         available={Boolean(socket.connected && !error && !cancelled && game.roundPhase === "guessing" && !countingDown && !game.finishedRound && secondsLeft > 0)} />}
-                    <div className="lr-clues" role="img" aria-label={`Clue ${game.clueIndex + 1} of 5, ${game.clueSeconds} seconds`}>
-                        {[0.1, 0.2, 0.5, 1, 5].map((seconds, index) => (
+                    <div className="lr-clues" role="img" aria-label={`Clue ${game.clueIndex + 1} of ${CLUES.length}, ${game.clueSeconds} seconds`}>
+                        {CLUES.map(({ seconds }, index) => (
                             <div key={seconds} className={index <= game.clueIndex ? "unlocked" : undefined}>
                                 <i /><span>{seconds}s</span>
                             </div>
@@ -283,12 +270,14 @@ export default function GameRoom({ roomId, connection, onRequeue }: {
                     <form onSubmit={handleSubmitGuess} className="lr-guess">
                         <SongSearch songs={songs} query={songQuery} selectedId={songId} disabled={!canAct}
                             onChange={(query, id) => { setSongQuery(query); setSongId(id); }} />
-                        <button type="submit" disabled={!canAct || !songId.trim()} className="lr-primary">Guess</button>
+                        <button type="submit" disabled={!canAct || !songId.trim()} className="lr-primary">Guess
+                            {/* Drains with the clock and drops with each clue. */}
+                            <span className="lr-stake" aria-hidden="true">+{pointsNow(game.clueIndex, game.roundStartsAt, game.roundEndsAt, now)}</span></button>
                         <button type="button" disabled={!canAct} className="lr-secondary" onClick={() => sendAction("skipClue")}>Skip</button>
                     </form>
                     <p role="status" className="sr-only">{feedback?.text}</p>
                 </section>}
-            </Stage>}
+            </>}
         </ListeningRoom>
     );
 }

@@ -158,12 +158,6 @@ export function createQueueStore(
     };
 }
 
-// An avatar is an opaque code of 20 option numbers joined by dashes. Clients decide what it draws.
-function readAvatar(data: unknown): string | undefined {
-    const avatar = (data as { avatar?: unknown } | null | undefined)?.avatar;
-    return typeof avatar === 'string' && /^\d{1,2}(-\d{1,2}){19}$/.test(avatar) ? avatar : undefined;
-}
-
 export function registerQueueHandlers(
     socket: Socket,
     playerID: string,
@@ -185,10 +179,9 @@ export function registerQueueHandlers(
         });
     }
 
-    socket.on('joinQueue', (data: unknown) => {
+    socket.on('joinQueue', () => {
         schedule(async () => {
             if (!socket.connected) return;
-            socket.data.avatar = readAvatar(data) ?? socket.data.avatar;
             await lifecycle.beforeJoin?.(playerID);
             if (!socket.connected) return;
             const joined = await queue.join(playerID, elo, Date.now());

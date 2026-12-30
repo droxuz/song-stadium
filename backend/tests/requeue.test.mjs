@@ -10,7 +10,6 @@ import { registerQueueHandlers } from '../src/queue.ts';
 class TestSocket extends EventEmitter {
     connected = true;
     rooms = new Set();
-    data = {};
 
     constructor(roomMembers) {
         super();
@@ -173,16 +172,13 @@ test('finished players can queue and play again on the same sockets without canc
     failRelease = false;
 
     const found = [nextEvent(app.first, 'matchFound'), nextEvent(app.second, 'matchFound')];
-    await request(app.first, 'joinQueue', { avatar: '1-3-3-3-1-3-3-3-0-1-2-3-6-4-0-0-0-0-0-0' }, 'queueJoined');
+    await request(app.first, 'joinQueue', undefined, 'queueJoined');
     assert.equal(releases, 1);
     assert.equal(app.io.sockets.adapter.rooms.has(app.match.roomId), false);
     await request(app.first, 'joinQueue', undefined, 'queueError');
-    await request(app.second, 'joinQueue', { avatar: '<img src=x>' }, 'queueJoined');
+    await request(app.second, 'joinQueue', undefined, 'queueJoined');
     const [firstMatch, secondMatch] = await Promise.all(found);
-    assert.equal(firstMatch.roomId, secondMatch.roomId);
-    // Each player is sent the other's avatar; anything but an avatar code is dropped.
-    assert.equal(secondMatch.opponentAvatar, '1-3-3-3-1-3-3-3-0-1-2-3-6-4-0-0-0-0-0-0');
-    assert.equal(firstMatch.opponentAvatar, undefined);
+    assert.deepEqual(firstMatch, secondMatch);
     assert.notEqual(firstMatch.roomId, app.match.roomId);
     assert.deepEqual(firstMatch.playerIDs, app.match.playerIDs);
     assert.deepEqual(cancelled, []);
@@ -191,7 +187,6 @@ test('finished players can queue and play again on the same sockets without canc
         assert.equal(view.roundNumber, 1);
         assert.equal(view.status, 'playing');
         assert.deepEqual(view.scores, { 'player-1': 0, 'player-2': 0 });
-        assert.equal(view.opponentAvatar, client === app.second ? '1-3-3-3-1-3-3-3-0-1-2-3-6-4-0-0-0-0-0-0' : undefined);
     }
     assert.ok((await request(app.first, 'submitGuess', {
         roomId: app.match.roomId, roundNumber: TOTAL_ROUNDS, songId: 'secret-song-2',

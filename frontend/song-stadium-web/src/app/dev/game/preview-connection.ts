@@ -26,22 +26,25 @@ export const DEFAULT_SETTINGS: PreviewSettings = {
 // Scenes where the round is live: the clock runs and clue actions are answered.
 const LIVE_SCENES: PreviewScene[] = ["countdown", "playing", "waiting"];
 const COUNTDOWN_MS = 3000;
+const ROUND_MS = 60_000;
 
 function createView(settings: PreviewSettings): PlayerGameView {
-    const roundStartsAt = Date.now() + (settings.scene === "countdown" ? COUNTDOWN_MS : 0);
+    const left = settings.secondsLeft * 1000;
+    const opensIn = settings.scene === "countdown" ? COUNTDOWN_MS : 0;
+    const roundEndsAt = Date.now() + opensIn + left;
     return {
         roomId: PREVIEW_ROOM, playerID: "you",
         status: settings.scene === "finished" ? "finished" : "playing",
         roundPhase: settings.scene === "reveal" || settings.scene === "finished" ? "reveal" : "guessing",
         roundNumber: settings.roundNumber,
-        roundStartsAt,
-        roundEndsAt: roundStartsAt + settings.secondsLeft * 1000,
+        // Other scenes join a full round partway through, so guesses are worth what they would be in a real one.
+        roundStartsAt: opensIn ? Date.now() + opensIn : roundEndsAt - ROUND_MS,
+        roundEndsAt,
         serverTime: Date.now(),
         clueIndex: settings.clueIndex,
         clueSeconds: CLUES[settings.clueIndex]!,
         finishedRound: settings.scene === "waiting" || settings.scene === "reveal" || settings.scene === "finished",
         scores: { you: settings.yourScore, opponent: settings.opponentScore },
-        opponentAvatar: "1-3-3-3-1-3-3-3-0-1-2-3-6-4-0-0-0-0-0-0",
     };
 }
 
@@ -123,6 +126,7 @@ export class PreviewConnection implements GameConnection {
         if (this.game.roundPhase !== "guessing") return;
         if (this.settings.freezeTimer) {
             this.game.roundEndsAt = Math.max(Date.now(), this.game.roundStartsAt) + this.settings.secondsLeft * 1000;
+            if (this.settings.scene !== "countdown") this.game.roundStartsAt = this.game.roundEndsAt - ROUND_MS;
         }
         if (Date.now() >= this.game.roundEndsAt) {
             this.game.roundPhase = "reveal";

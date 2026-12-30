@@ -21,7 +21,7 @@ const pixelFont = Press_Start_2P({
 
 export const metadata: Metadata = {
   title: "Song Stadium — The Listening Room",
-  description: "A familiar sound. A friendly rivalry. A Toronto-inspired song guessing game for two.",
+  description: "Two players, one song. Name it first, on the shortest clip, to take the points.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -56,8 +56,7 @@ export function createLobbyManager(
             }
 
             lifecycle.onCreated?.(match);
-            first.emit('matchFound', { ...match, opponentAvatar: second.data.avatar });
-            second.emit('matchFound', { ...match, opponentAvatar: first.data.avatar });
+            io.to(match.roomId).emit('matchFound', match);
             console.log(`Lobby created: ${match.roomId}`);
         } catch (error) {
             await cancelMatch(match, 'Could not create the lobby. Please join the queue again.');

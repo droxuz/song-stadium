@@ -143,7 +143,7 @@ const PALETTES: Record<SkylineTime, Palette> = { day: DAY, sunset: SUNSET };
 
 /** Scene height in art pixels. Width is derived from the container aspect ratio. */
 export const SCENE_H = 325;
-const HZ = 175; // horizon / waterline row
+const HZ = 200; // horizon / waterline row
 const WATER_H = SCENE_H - HZ;
 const REFLECT_K = 1.55; // how many sky rows each water row covers
 

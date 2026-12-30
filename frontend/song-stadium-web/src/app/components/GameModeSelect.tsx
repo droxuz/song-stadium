@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 export type GameMode = {
     id: string;
     name: string;
+    description: string;
     rules: { label: string; value: string }[];
 };
 
@@ -12,15 +13,17 @@ export const GAME_MODES: GameMode[] = [
     {
         id: "classic",
         name: "Classic",
+        description: "Name the song before your rival does. Each clue plays more of it but is worth fewer points.",
         rules: [
+            { label: "Players", value: "2" },
             { label: "Rounds", value: "2" },
             { label: "Clues", value: "5" },
-            { label: "Time", value: "60s" },
+            { label: "Time", value: "60s / round" },
         ],
     },
 ];
 
-/** Compact mode picker: hover or focus shows the rule set, click opens the mode list. */
+/** Compact mode picker: hover or focus shows the rule set below, click opens the mode list above. */
 export function GameModeSelect({ modes, value, onChange, disabled = false }: {
     modes: GameMode[];
     value: string;
@@ -73,6 +76,7 @@ export function GameModeSelect({ modes, value, onChange, disabled = false }: {
         </button>
 
         <div id={rulesId} role="tooltip" className="lr-mode-rules">
+            <p>{shown.description}</p>
             <dl>
                 {shown.rules.map((rule) => <div key={rule.label}><dt>{rule.label}</dt><dd>{rule.value}</dd></div>)}
             </dl>

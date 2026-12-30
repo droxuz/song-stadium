@@ -1,8 +1,8 @@
 /* ── Shell ─────────────────────────────────────────────────────────────────
-   Daytime Toronto. The skyline owns the light and mid blues, so the UI takes what it leaves free:
-   navy boards (same hue, opposite lightness) framed in white like the Rogers Centre scoreboard, and
-   orange, blue's complement, for the one thing to press next. Yellow marks scores and progress, sky blue
-   the supporting controls, red only trouble. Text never sits directly on the scenery.
+   A 16-bit fighting game with Toronto as the stage. The skyline owns the light and mid blues, so the UI
+   takes what it leaves free: navy boards framed in white, with square pixel corners. You are always royal
+   blue on the left and your rival is always red on the right. Orange is the one thing to press next,
+   yellow marks whoever is ahead and time spent. Text never sits directly on the scenery.
    The pixel skyline (pixel-skyline.css) fills the viewport behind every page. */
 .listening-room {
     --lr-board: #0f2347;
@@ -19,7 +19,12 @@
     --lr-sky-hover: #b3defa;
     --lr-sky-edge: #3f7fb5;
     --lr-sun: #ffd23f;
-    --lr-alert: #ff7468;
+    --lr-you: #1f5be0;
+    --lr-rival: #d3263a;
+    --lr-pixel: var(--font-pixel), monospace;
+    /* A frame made of four offset copies, so every corner is missing one square pixel. */
+    --lr-px: 4px;
+    --lr-frame-shadow: 0 calc(-1 * var(--lr-px)) 0 var(--lr-frame), 0 var(--lr-px) 0 var(--lr-frame), calc(-1 * var(--lr-px)) 0 0 var(--lr-frame), var(--lr-px) 0 0 var(--lr-frame);
     /* Focus rings: navy against the sky, white on a board. */
     --lr-focus: var(--lr-board);
     /* 16-bit lettering: hard bands from cloud white down to orange. */
@@ -36,24 +41,24 @@
 }
 
 .listening-room ::selection { background: var(--lr-action); color: var(--lr-board); }
-:is(.lr-panel, .lr-volume, .lr-editor) { --lr-focus: var(--lr-frame); }
+:is(.lr-panel, .lr-volume) { --lr-focus: var(--lr-frame); }
 .lr-nav, .lr-main { position: relative; z-index: 1; }
-.lr-nav { display: flex; justify-content: center; padding: 120px 0 30px; }
-.lr-main { flex: 1; padding: 64px 0 42px; }
+.lr-nav { display: flex; justify-content: center; padding: 13vh 0 0; }
+.lr-main { flex: 1; display: flex; flex-direction: column; }
 
 /* Outlined on every side, because the CN Tower and clouds pass behind it. */
-.lr-wordmark { --edge: 3px; display: flex; align-items: baseline; font: 40px/1.25 var(--font-pixel), monospace; letter-spacing: 0; white-space: nowrap;
+.lr-wordmark { --edge: 3px; display: flex; align-items: baseline; font: 40px/1.25 var(--lr-pixel); letter-spacing: 0; white-space: nowrap;
     background: var(--lr-bands);
     -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(var(--edge) 0 0 var(--lr-board)) drop-shadow(calc(-1 * var(--edge)) 0 0 var(--lr-board)) drop-shadow(0 var(--edge) 0 var(--lr-board)) drop-shadow(0 calc(-1 * var(--edge)) 0 var(--lr-board)) drop-shadow(0 var(--edge) 0 var(--lr-board)); }
 /* The full stop is the CN Tower's red beacon. */
 .lr-wordmark > span { color: #ff5a6e; animation: lr-beacon 2.4s steps(1) infinite; }
 
-/* In game: the sign shrinks into the corner and everything else happens on the barge. */
+/* In game: the sign shrinks into the corner to leave the top of the screen to the scoreboard. */
 .listening-room.lr-in-game { padding: 0 28px; }
-.lr-in-game .lr-nav { position: absolute; top: 28px; left: 28px; padding: 0; z-index: 2; }
+.lr-in-game .lr-nav { position: absolute; top: 24px; left: 28px; padding: 0; z-index: 2; }
 .lr-in-game .lr-wordmark { --edge: 2px; font-size: 14px; }
-.lr-in-game .lr-main { width: 100%; margin: 0 auto; padding: 20px 0 0; display: flex; flex-direction: column; }
+.lr-in-game .lr-main { width: 100%; padding: 76px 0 9vh; }
 
 /* ── Buttons: tactile press ───────────────────────────── */
 .listening-room button { cursor: pointer; transition: background .18s, opacity .18s, color .18s, border-color .18s, box-shadow .22s, transform .12s ease-out; }
@@ -61,93 +66,85 @@
 .listening-room button:disabled { cursor: not-allowed; opacity: .45; }
 .listening-room :is(button, a, input):focus-visible { outline: 3px solid var(--lr-focus); outline-offset: 3px; }
 /* Arcade keys: a solid lower edge that the key sinks into when pressed. */
-.lr-primary, .lr-secondary { padding: 14px 22px; font-size: 15px; font-weight: 600; line-height: 1.2; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
-.lr-primary { background: var(--lr-action); color: var(--lr-board); box-shadow: 0 4px 0 var(--lr-action-edge); }
+.lr-primary, .lr-secondary { padding: 16px 20px; font: 16px/1 var(--lr-pixel); display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+.lr-primary { background: var(--lr-action); color: var(--lr-board); box-shadow: 0 5px 0 var(--lr-action-edge); }
 .lr-primary:not(:disabled):hover { background: var(--lr-action-hover); }
-.lr-secondary { background: var(--lr-sky); color: var(--lr-board); box-shadow: 0 4px 0 var(--lr-sky-edge); }
+.lr-secondary { background: var(--lr-sky); color: var(--lr-board); box-shadow: 0 5px 0 var(--lr-sky-edge); }
 .lr-secondary:not(:disabled):hover { background: var(--lr-sky-hover); }
 /* Unavailable keys lose their colour and their edge but stay readable. */
 .listening-room :is(.lr-primary, .lr-secondary, .lr-play):disabled { opacity: 1; background: var(--lr-raised); color: var(--lr-muted); box-shadow: none; }
-.listening-room :is(.lr-primary, .lr-secondary):not(:disabled):active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+.listening-room :is(.lr-primary, .lr-secondary):not(:disabled):active { transform: translateY(5px); box-shadow: 0 0 0 transparent; }
 .listening-room a.lr-primary, .listening-room a.lr-secondary { transition: background .18s, color .18s, border-color .18s, box-shadow .22s, transform .12s ease-out; }
 .lr-text-button { font-size: 12px; color: var(--lr-muted); text-decoration: underline; text-underline-offset: 4px; transition: color .18s; }
 .lr-text-button:not(:disabled):hover { color: var(--lr-frame); }
 
-/* ── Home: mode picker and play button over the lake ──────────────────── */
-.lr-main:has(> .lr-home) { display: flex; flex-direction: column; padding-bottom: 0; }
-.lr-home { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 11vh; }
-.lr-play-stack { width: min(340px, 100%); display: flex; flex-direction: column; }
-.listening-room .lr-play-button { width: 100%; padding: 18px 22px; font-size: 18px; border: 3px solid var(--lr-board); box-shadow: 0 4px 0 var(--lr-board); }
-.lr-notice { min-height: 24px; margin-top: 16px; font-size: 14px; text-align: center; color: var(--lr-ink); }
-.lr-notice:not(:empty) { align-self: center; padding: 8px 16px; border-radius: 10px; background: var(--lr-board); }
-.lr-in-game .lr-notice { position: absolute; bottom: 10vh; left: 50%; transform: translateX(-50%); }
+/* ── Match-up: a band across the lake, from the home page until the match opens ── */
+/* The bottom padding leaves room for the mode rules, which open under the buttons. */
+.lr-home { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: max(5vh, 96px); }
+/* --stair is one step of the seam between the two sides: six across, six down. */
+.lr-versus { --stair: clamp(12px, 2vw, 24px);
+    position: relative; width: 100vw; height: clamp(132px, 23vh, 230px); display: grid; grid-template-columns: 1fr 1fr;
+    font: clamp(28px, 6vw, 80px)/1 var(--lr-pixel); color: var(--lr-frame); text-shadow: .08em .08em 0 var(--lr-board);
+    background: var(--lr-you); box-shadow: 0 -6px 0 var(--lr-frame), 0 6px 0 var(--lr-frame), 0 -12px 0 var(--lr-board), 0 12px 0 var(--lr-board); }
+.lr-versus b { font-weight: 400; }
+.lr-versus-you { place-self: center; padding-right: calc(3 * var(--stair)); }
+/* The seam's white edge has to follow the stairs, so it is a shadow of the clipped side. */
+.lr-versus-rival { display: grid; margin-left: calc(-3 * var(--stair)); filter: drop-shadow(-6px 0 0 var(--lr-frame)); animation: lr-slam .4s steps(6) both; }
+.lr-versus-rival > b { display: grid; place-content: center; padding-left: calc(6 * var(--stair)); background: var(--lr-rival);
+    clip-path: polygon(calc(5 * var(--stair)) 0, 100% 0, 100% 100%, 0 100%, 0 83.4%, var(--stair) 83.4%, var(--stair) 66.7%, calc(2 * var(--stair)) 66.7%, calc(2 * var(--stair)) 50%, calc(3 * var(--stair)) 50%, calc(3 * var(--stair)) 33.3%, calc(4 * var(--stair)) 33.3%, calc(4 * var(--stair)) 16.6%, calc(5 * var(--stair)) 16.6%); }
+.lr-versus-rival[data-open] > b { background: var(--lr-board); color: var(--lr-line); text-shadow: none; }
+.lr-versus-mark { position: absolute; inset: 0; margin: auto; width: max-content; height: 1.1em; font-size: 1.15em; line-height: 1.1; text-shadow: none; filter: drop-shadow(4px 0 0 var(--lr-board)) drop-shadow(-4px 0 0 var(--lr-board)) drop-shadow(0 4px 0 var(--lr-board)) drop-shadow(0 -4px 0 var(--lr-board)); }
 
-/* Your avatar stands on the Play button; tap it to customize. */
-.lr-avatar { display: block; width: 100%; height: auto; image-rendering: pixelated; }
-.lr-play-top { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 14px; }
-.lr-me { position: relative; width: 192px; }
-.lr-me-edit { position: absolute; right: -8px; top: 34%; width: 34px; padding: 8px; border-radius: 50%; background: var(--lr-board); color: var(--lr-ink); box-shadow: 0 0 0 2px var(--lr-frame); }
-.lr-me:hover .lr-avatar { animation: lr-hop .4s ease-out; }
+/* What you can do next, under the band. */
+.lr-corner { display: flex; align-items: center; justify-content: center; gap: 20px; min-height: 56px; margin-top: 48px; }
+.lr-corner .lr-primary { padding: 20px 28px; }
+.lr-search-clock { min-width: 5em; padding: 14px 16px; font: 20px/1 var(--lr-pixel); text-align: center; color: var(--lr-sun); background: var(--lr-board); box-shadow: var(--lr-frame-shadow); }
+.lr-notice { min-height: 36px; margin-top: 16px; font-size: 14px; text-align: center; color: var(--lr-ink); }
+.lr-notice:not(:empty) { padding: 8px 16px; background: var(--lr-board); }
 
-.lr-mode { position: relative; width: 130px; margin-bottom: 18px; }
-.lr-mode-trigger { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 10px 14px; text-align: left; background: var(--lr-board); color: var(--lr-ink); border: 2px solid var(--lr-frame); border-radius: 12px; }
+.lr-mode { position: relative; width: 150px; }
+.lr-mode-trigger { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 18px 16px; text-align: left; background: var(--lr-board); color: var(--lr-ink); box-shadow: var(--lr-frame-shadow); }
 .lr-mode-trigger:not(:disabled):hover, .lr-mode[data-open="true"] .lr-mode-trigger { background: var(--lr-raised); }
-.lr-mode-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lr-mode-trigger > i { width: 0; height: 0; border: 4px solid transparent; border-top: 5px solid var(--lr-sun); border-bottom-width: 0; transition: transform .15s; }
+.lr-mode-name { font-size: 16px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lr-mode-trigger > i { width: 0; height: 0; border: 4px solid transparent; border-bottom: 5px solid var(--lr-sun); border-top-width: 0; transition: transform .15s; }
 .lr-mode[data-open="true"] .lr-mode-trigger > i { transform: rotate(180deg); }
 
-.lr-mode-rules { position: absolute; z-index: 20; left: 0; bottom: calc(100% + 10px); width: 190px; padding: 12px 16px; background: var(--lr-board); border: 2px solid var(--lr-frame); border-radius: 12px; opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s, transform .15s, visibility .15s; pointer-events: none; }
+.lr-mode-rules { position: absolute; z-index: 20; left: 0; top: calc(100% + 14px); width: 320px; padding: 12px 16px; background: var(--lr-board); box-shadow: var(--lr-frame-shadow); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .15s, transform .15s, visibility .15s; pointer-events: none; }
 .lr-mode:is(:hover, :focus-within) .lr-mode-rules { opacity: 1; visibility: visible; transform: none; }
-.lr-mode-rules dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 0; }
+.lr-mode-rules p { margin: 0 0 10px; font-size: 13px; line-height: 1.4; color: var(--lr-ink); }
+.lr-mode-rules dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 0; }
 .lr-mode-rules dt { font-size: 12px; color: var(--lr-muted); }
 .lr-mode-rules dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; color: var(--lr-ink); }
 
-.lr-mode-options { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 100%; margin: 0; padding: 4px; list-style: none; background: var(--lr-board); border: 2px solid var(--lr-frame); border-radius: 12px; }
-.lr-mode-options button { width: 100%; padding: 9px 10px; text-align: left; font-size: 14px; white-space: nowrap; color: var(--lr-ink); background: transparent; border-radius: 8px; }
+.lr-mode-options { position: absolute; z-index: 20; bottom: calc(100% + 10px); left: 0; min-width: 100%; margin: 0; padding: 4px; list-style: none; background: var(--lr-board); box-shadow: var(--lr-frame-shadow); }
+.lr-mode-options button { width: 100%; padding: 9px 10px; text-align: left; font-size: 14px; white-space: nowrap; color: var(--lr-ink); background: transparent; }
 .lr-mode-options button:hover, .lr-mode-options button:focus-visible { background: var(--lr-raised); }
 .lr-mode-options button[aria-pressed="true"] { color: var(--lr-sun); }
 
-/* ── Board: solid, so nothing behind it can change how it reads ─────────── */
-.lr-panel {
-    --squircle-r: 30px;
-    position: relative;
-    background: var(--lr-board); border: 3px solid var(--lr-frame);
-    border-radius: var(--squircle-r); corner-shape: squircle;
-    filter: drop-shadow(0 6px 0 var(--lr-board)); }
-
-/* Squircle fallback where corner-shape is unsupported (Safari, Firefox): the frame and the face move onto
-   stacked pseudo-elements clipped to the same curve, so the panel itself never clips its dropdown or focus rings.
-   --squircle-c places the Bézier handles; 0.09 × radius traces corner-shape's superellipse(2). */
-@supports (not (corner-shape: squircle)) and (clip-path: shape(from 0 0, hline to 0)) {
-    .lr-panel { isolation: isolate; background: none; border-color: transparent; }
-    .lr-panel::before,
-    .lr-panel::after {
-        --squircle-c: calc(var(--squircle-r) * .09);
-        content: ""; position: absolute; z-index: -1; pointer-events: none;
-        clip-path: shape(from var(--squircle-r) 0,
-            hline to calc(100% - var(--squircle-r)),
-            curve to 100% var(--squircle-r) with calc(100% - var(--squircle-c)) 0 / 100% var(--squircle-c),
-            vline to calc(100% - var(--squircle-r)),
-            curve to calc(100% - var(--squircle-r)) 100% with 100% calc(100% - var(--squircle-c)) / calc(100% - var(--squircle-c)) 100%,
-            hline to var(--squircle-r),
-            curve to 0 calc(100% - var(--squircle-r)) with var(--squircle-c) 100% / 0 calc(100% - var(--squircle-c)),
-            vline to var(--squircle-r),
-            curve to var(--squircle-r) 0 with 0 var(--squircle-c) / var(--squircle-c) 0,
-            close); }
-    .lr-panel::before { inset: -3px; background: var(--lr-frame); }
-    .lr-panel::after { --squircle-r: 27px; inset: 0; background: var(--lr-board); }
-}
-/* Timer and volume. */
-.lr-hud { position: relative; display: flex; justify-content: center; min-height: 72px; }
-.lr-clock { display: grid; justify-items: center; gap: 8px; padding: 12px 18px; background: var(--lr-board); border: 3px solid var(--lr-frame); border-radius: 14px; }
-.lr-clock b { font: 34px/1.2 var(--font-pixel), monospace; color: var(--lr-sun); }
-.lr-clock[data-low] b { color: var(--lr-alert); }
+/* ── Scoreboard: both bars race toward the clock ───────────────────────── */
+.lr-scoreboard { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; width: min(1160px, 100%); margin: 0 auto; }
+.lr-side { --side: var(--lr-you); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px 16px; padding: 14px 16px 16px; background: var(--lr-board); box-shadow: var(--lr-frame-shadow); }
+.lr-side-name { font: 16px/1 var(--lr-pixel); }
+.lr-side-score { justify-self: end; font: 24px/1 var(--lr-pixel); }
+.lr-side[data-leading] .lr-side-score { color: var(--lr-sun); }
+.lr-side-bar { grid-column: 1 / -1; display: flex; height: 20px; background: var(--lr-inset); box-shadow: inset 0 0 0 2px var(--lr-raised); }
+/* The lit top row and the hard end make the fill read as a solid block, not a progress bar. */
+.lr-side-bar i { background: linear-gradient(#ffffff59 0 4px, transparent 0) var(--side); box-shadow: inset -4px 0 0 var(--lr-frame); transition: width .5s steps(12); }
+/* Your rival's side is a mirror image. */
+.lr-clock + .lr-side { --side: var(--lr-rival); grid-template-columns: 1fr auto; }
+.lr-clock + .lr-side .lr-side-name { order: 1; }
+.lr-clock + .lr-side .lr-side-score { justify-self: start; }
+.lr-clock + .lr-side .lr-side-bar { order: 2; justify-content: flex-end; }
+.lr-clock + .lr-side .lr-side-bar i { box-shadow: inset 4px 0 0 var(--lr-frame); }
+.lr-clock { z-index: 1; display: grid; justify-items: center; gap: 10px; min-width: 124px; padding: 20px 14px 16px; background: var(--lr-board); box-shadow: var(--lr-frame-shadow); }
+.lr-clock b { font: 40px/1 var(--lr-pixel); color: var(--lr-frame); }
+.lr-clock[data-low] { background: var(--lr-rival); animation: lr-alarm 1s steps(1) infinite; }
 .lr-rounds { display: flex; gap: 8px; }
-.lr-rounds i { width: 10px; height: 10px; box-shadow: inset 0 0 0 2px var(--lr-line); }
-.lr-rounds i[data-on] { background: var(--lr-frame); box-shadow: none; }
+.lr-rounds i { width: 12px; height: 12px; box-shadow: inset 0 0 0 2px var(--lr-line); }
+.lr-rounds i[data-on] { background: var(--lr-sun); box-shadow: none; }
 
 /* Volume: solid fill up to the current level (--lr-volume-fill is set by GameRoom). */
-.lr-volume { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 8px; width: 136px; padding: 4px 14px 4px 10px; border: 3px solid var(--lr-frame); border-radius: 999px; background: var(--lr-board); }
+.lr-volume { position: absolute; right: 4px; top: 18px; display: flex; align-items: center; gap: 8px; width: 140px; padding: 2px 12px 2px 8px; background: var(--lr-board); box-shadow: var(--lr-frame-shadow); }
 .lr-volume svg { flex: 0 0 20px; }
 .lr-volume input { appearance: none; width: 100%; min-width: 0; height: 28px; margin: 0; background: transparent; cursor: pointer; }
 .lr-volume input::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(to right, var(--lr-sky) var(--lr-volume-fill), var(--lr-line) var(--lr-volume-fill)); }
@@ -157,61 +154,28 @@
 .lr-volume input::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--lr-sky); }
 .lr-volume input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--lr-frame); box-shadow: 0 0 0 2px var(--lr-sky); }
 
-/* ── Stage: both players on a barge on the lake, you on the left ───────── */
-.lr-stage { position: relative; z-index: 1; width: min(1160px, 100%); margin: auto auto 24vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); align-items: end; gap: 24px; }
-/* Barge.tsx draws 66 rows, the last 20 from the deck's top edge down. --lr-art-px is one art pixel, a whole
-   number near the skyline's (100vh / 325). --lr-deck-rows is how much deck shows above the players' soles. */
-.lr-barge { --lr-art-px: 3px; --lr-deck-rows: 1; --lr-barge-width: min(1240px, 100vw - 40px);
-    position: absolute; z-index: -1; grid-row: 1 / 2; bottom: calc((var(--lr-deck-rows) - 20) * var(--lr-art-px)); left: calc((100% - var(--lr-barge-width)) / 2);
-    width: var(--lr-barge-width); height: calc(66 * var(--lr-art-px)); pointer-events: none; }
-/* The halves overlap by a pixel so no seam shows between them. */
-.lr-barge > svg { position: absolute; top: 0; left: 0; width: calc(50% + 1px); height: 100%; }
-.lr-barge > svg:last-child { left: auto; right: 0; transform: scaleX(-1); }
-.lr-ripples { animation: lr-ripple 3.2s steps(8) infinite; }
-.lr-stage-side { display: flex; justify-content: center; }
-.lr-stage-centre { position: relative; z-index: 2; }
-.lr-stage-player { --lr-avatar-width: round(down, clamp(130px, 15vw, 216px), 64px); position: relative; display: grid; justify-items: center; text-align: center; }
-.lr-stage-plate { min-width: 96px; margin-bottom: 10px; padding: 8px 14px; background: var(--lr-board); border: 3px solid var(--lr-frame); border-radius: 12px; }
-.lr-stage-name { font-size: 15px; font-weight: 600; }
-.lr-stage-score { display: block; margin-top: 4px; font: 24px/1.3 var(--font-pixel), monospace; font-variant-numeric: tabular-nums; color: var(--lr-sun); }
-/* Avatars are 64 pixels wide and only shown at whole multiples of that, so every pixel is the same size. */
-/* The avatar is cut off at the chest. It stands 15 of its pixels up, so the booth hides that edge even while it hops. */
-.lr-stage-avatar { width: var(--lr-avatar-width); aspect-ratio: 1; margin-bottom: calc(var(--lr-avatar-width) * 15 / 64); }
-/* DjBooth.tsx is 58 pixels wide. The avatar spans 52 of them, so its shoulders stay behind the booth. It comes after the avatar, so it paints in front. */
-.lr-dj-booth { position: absolute; bottom: 0; left: calc(50% - var(--lr-avatar-width) * 58 / 104); width: calc(var(--lr-avatar-width) * 58 / 52); pointer-events: none; }
-.lr-stage-player[data-mood="happy"] .lr-stage-avatar { animation: lr-hop .5s ease-out 3; }
-.lr-stage-player[data-mood="sad"] .lr-stage-avatar { animation: lr-shake .35s linear; }
-.lr-stage-player[data-unknown] .lr-avatar { filter: drop-shadow(3px 0 0 var(--lr-frame)) drop-shadow(-3px 0 0 var(--lr-frame)) drop-shadow(0 -3px 0 var(--lr-frame)); }
-.lr-shout { position: absolute; z-index: 2; bottom: calc(100% + 8px); padding: 8px 14px; border-radius: 12px; background: var(--lr-sun); color: var(--lr-board); box-shadow: 0 0 0 3px var(--lr-board); font-size: 18px; font-weight: 700; white-space: nowrap; animation: lr-pop .3s cubic-bezier(.2, 1.6, .4, 1) both; }
-.lr-shout::after { content: ""; position: absolute; top: 100%; left: calc(50% - 7px); border: 7px solid transparent; border-top-color: var(--lr-board); border-bottom-width: 0; margin-top: 2px; }
-
-/* Matching. */
-.lr-match { display: grid; justify-items: center; align-content: center; gap: 18px; width: min(320px, 100%); min-height: 220px; margin: 0 auto 20px; padding: 24px; }
-.lr-match-bars { display: flex; align-items: center; gap: 8px; height: 72px; }
-.lr-match-bars i { width: 12px; height: 100%; background: var(--lr-sky); transform: scaleY(.2); animation: lr-bars 1s steps(5) infinite alternate; }
-.lr-match-bars i:nth-child(2) { animation-delay: -.7s; }
-.lr-match-bars i:nth-child(3) { animation-delay: -.3s; }
-.lr-match-bars i:nth-child(4) { animation-delay: -.9s; }
-.lr-match-bars i:nth-child(5) { animation-delay: -.5s; }
-.lr-match-time { font: 18px/1.3 var(--font-pixel), monospace; color: var(--lr-sun); }
+/* ── The board you play on: solid, so nothing behind it can change how it reads ── */
+.lr-panel { position: relative; width: min(680px, 100% - 8px); margin: auto auto 0; background: var(--lr-board); box-shadow: var(--lr-frame-shadow), 0 calc(3 * var(--lr-px)) 0 var(--lr-board); }
 
 /* Banded lettering shared by VS, the countdown and the result. */
-.lr-versus, .lr-overlay b, .lr-ending h1 { font-family: var(--font-pixel), monospace; font-weight: 400;
+.lr-versus-mark, .lr-overlay b, .lr-ending h1 { font-family: var(--lr-pixel); font-weight: 400;
     background: var(--lr-bands) top / 100% 1lh;
     -webkit-background-clip: text; background-clip: text; color: transparent; }
-.lr-versus { align-self: center; font-size: 88px; line-height: 1.1; animation: lr-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
-
 /* Clue console. */
-.lr-console { margin-bottom: 20px; padding: 20px; display: grid; gap: 16px; }
-.lr-console[data-waiting] > :not(.lr-overlay) { opacity: .15; }
-.lr-overlay { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; text-align: center; }
-.lr-overlay b { font-size: 18px; line-height: 1.5; }
-.lr-overlay b[data-count] { font-size: 104px; line-height: 1; animation: lr-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.lr-console { padding: 24px; display: grid; gap: 18px; }
+.lr-console[data-waiting] > :not(.lr-overlay, .lr-shout) { opacity: .12; }
+.lr-console[data-missed] { animation: lr-shake .35s steps(6); }
+/* The verdict on your guess, stamped over the top edge. */
+.lr-shout { position: absolute; z-index: 3; top: 0; left: 50%; padding: 12px 18px; font: 24px/1 var(--lr-pixel); white-space: nowrap; color: var(--lr-frame); background: var(--lr-rival); box-shadow: var(--lr-frame-shadow); translate: -50% -50%; animation: lr-pop .3s steps(4) both; }
+.lr-shout[data-good] { color: var(--lr-board); background: var(--lr-sun); }
+.lr-overlay { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; gap: 20px; text-align: center; font: 16px/1 var(--lr-pixel); }
+.lr-overlay b { font-size: 24px; line-height: 1.5; }
+.lr-overlay b[data-count] { font-size: 112px; line-height: 1; animation: lr-pop .4s steps(5) both; }
 
 .lr-clue { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 18px; min-height: 72px; }
-.lr-play { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--lr-action); color: var(--lr-board); box-shadow: 0 4px 0 var(--lr-action-edge); }
+.lr-play { display: grid; place-items: center; width: 64px; height: 64px; background: var(--lr-action); color: var(--lr-board); box-shadow: 0 5px 0 var(--lr-action-edge); }
 .lr-play:not(:disabled):hover { background: var(--lr-action-hover); }
-.listening-room .lr-play:not(:disabled):active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+.listening-room .lr-play:not(:disabled):active { transform: translateY(5px); box-shadow: 0 0 0 transparent; }
 .lr-play svg { width: 30px; height: 30px; }
 .lr-waveform, .lr-waveform-placeholder { display: block; width: 100%; height: 72px; color: var(--lr-sky); }
 .lr-waveform rect { fill: currentColor; }
@@ -223,49 +187,33 @@
 
 .lr-clues { display: flex; gap: 6px; }
 .lr-clues > div { flex: 1; display: grid; gap: 6px; font-size: 13px; color: var(--lr-muted); }
-.lr-clues i { height: 6px; border-radius: 3px; background: var(--lr-line); }
+.lr-clues i { height: 8px; background: var(--lr-line); }
 .lr-clues .unlocked { color: var(--lr-ink); }
 .lr-clues .unlocked i { background: var(--lr-sun); }
 
-.lr-guess { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
+.lr-guess { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; padding-bottom: 5px; }
+/* Wide enough for +1000, so the key keeps its size while the points drain. */
+.lr-stake { min-width: 5em; text-align: right; }
 
 /* Song search. */
 .lr-song-search { position: relative; }
-.lr-song-input { width: 100%; height: 100%; padding: 13px 16px; background: var(--lr-inset); color: var(--lr-ink); border: 2px solid var(--lr-line); border-radius: 14px; font-size: 16px; caret-color: var(--lr-sun); }
+.lr-song-input { width: 100%; height: 100%; padding: 13px 16px; background: var(--lr-inset); color: var(--lr-ink); border: 2px solid var(--lr-line); font-size: 16px; caret-color: var(--lr-sun); }
 .lr-song-input::placeholder { color: var(--lr-muted); }
 .lr-song-input:not(:disabled):hover { border-color: var(--lr-sky); }
 .listening-room .lr-song-input:focus { outline: none; border-color: var(--lr-frame); }
-.lr-song-options { position: absolute; z-index: 10; width: 100%; top: calc(100% + 8px); left: 0; margin: 0; padding: 6px; max-height: min(240px, 26vh); overflow: auto; background: var(--lr-board); border: 2px solid var(--lr-frame); border-radius: 14px; scrollbar-color: var(--lr-line) transparent; }
-.lr-song-options > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 9px; cursor: pointer; }
+.lr-song-options { position: absolute; z-index: 10; width: 100%; top: calc(100% + 12px); left: 0; margin: 0; padding: 6px; max-height: min(240px, 26vh); overflow: auto; background: var(--lr-board); box-shadow: var(--lr-frame-shadow); scrollbar-color: var(--lr-line) transparent; }
+.lr-song-options > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; cursor: pointer; }
 .lr-song-options .is-active { background: var(--lr-raised); }
 .lr-song-options strong { font-size: 15px; font-weight: 500; }
 .lr-song-options small { font-size: 13px; color: var(--lr-muted); }
 
 /* Results and errors. */
-.lr-ending { display: grid; justify-items: center; gap: 28px; width: min(560px, 100%); margin: 0 auto 20px; padding: 32px 24px; text-align: center; }
-.lr-ending h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.4; }
-.lr-ending h1[role="alert"] { font-size: 22px; }
-.lr-match-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
-
-/* ── Avatar editor ─────────────────────────────────────────────────────── */
-.lr-editor { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 3px solid var(--lr-frame); border-radius: 28px; background: var(--lr-board); color: var(--lr-ink); }
-.lr-editor::backdrop { background: #091831a6; }
-.lr-editor-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
-.lr-editor-preview { display: grid; align-content: center; justify-items: center; gap: 20px; padding: 28px 4px; background: var(--lr-raised); }
-.lr-editor-preview .lr-avatar { width: 192px; }
-.lr-editor-options { display: grid; grid-template-rows: auto 1fr auto; gap: 18px; height: min(520px, calc(100dvh - 80px)); padding: 20px; }
-.lr-editor-tabs { display: flex; justify-content: space-between; }
-.lr-editor-tabs button { padding: 8px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--lr-muted); }
-.lr-editor-tabs button[aria-pressed="true"] { background: var(--lr-raised); color: var(--lr-ink); }
-.lr-editor-groups { display: grid; align-content: start; gap: 18px; margin: 0 -10px; padding: 0 10px 8px; overflow-y: auto; }
-.lr-editor-label { margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--lr-muted); }
-.lr-editor-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.lr-editor-shapes button { padding: 8px; border-radius: 14px; background: var(--lr-sky); }
-.lr-editor-shapes button:hover { background: var(--lr-sky-hover); }
-.lr-editor-colors { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; }
-.lr-editor-colors button { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px var(--lr-line); }
-.lr-editor :is(.lr-editor-shapes, .lr-editor-colors) button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--lr-board), 0 0 0 6px var(--lr-sun); }
-.lr-editor-options > .lr-primary { justify-self: end; }
+.lr-ending { display: grid; justify-items: center; gap: 24px; padding: 40px 24px; text-align: center; }
+.lr-ending h1 { font-size: clamp(32px, 6vw, 64px); line-height: 1.25; }
+.lr-ending[data-lost] h1 { background: none; color: var(--lr-muted); }
+.lr-ending h1[role="alert"] { font-size: 24px; }
+.lr-ending p { font: 16px/1.5 var(--lr-pixel); }
+.lr-match-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; }
 
 @keyframes lr-beacon {
     0%, 60%, 100% { color: #ff5a6e; }
@@ -275,56 +223,57 @@
     from { opacity: 0; transform: scale(1.7); }
     to { opacity: 1; transform: none; }
 }
-@keyframes lr-hop {
-    0%, 100% { transform: none; }
-    45% { transform: translateY(-12px); }
-}
+@keyframes lr-slam { from { transform: translateX(100%); } }
+@keyframes lr-alarm { 50% { background: var(--lr-board); } }
 @keyframes lr-shake {
     0%, 100% { transform: none; }
     25%, 75% { transform: translateX(-6px); }
     50% { transform: translateX(6px); }
 }
-/* In art pixels: one repeat of the ripple pattern. */
-@keyframes lr-ripple { to { transform: translateX(-16px); } }
-@keyframes lr-bars { to { transform: scaleY(1); } }
 @keyframes lr-loading { to { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) {
     .listening-room *, .listening-room *::before, .listening-room *::after { animation: none !important; transition: none !important; }
-    .lr-match-bars i { transform: scaleY(.6); }
 }
 
-@media (max-width: 1050px) {
-    .lr-stage { gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr); }
-}
-/* Follow the skyline's pixel size. The smaller hull also stays clear of .lr-notice on short screens. */
-@media (max-height: 760px) {
-    .lr-barge { --lr-art-px: 2px; }
-}
-@media (min-width: 1400px) and (min-height: 1200px) {
-    .lr-barge { --lr-art-px: 4px; }
-}
-/* Narrow: the console covers the hull, leaving the deck under the players' booths. */
 @media (max-width: 860px) {
-    .listening-room, .listening-room.lr-in-game { padding: 0 20px; }
-    .lr-nav { padding: 72px 0 24px; }
-    .lr-wordmark { font-size: 20px; }
-    .lr-home { padding-bottom: 8vh; }
-    .lr-in-game .lr-nav { position: relative; inset: auto; padding: 20px 0 0; }
-    .lr-stage { margin-bottom: 20vh; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 0; }
-    .lr-stage-player { --lr-avatar-width: 128px; }
-    .lr-stage-score { font-size: 18px; }
-    .lr-stage-centre { grid-row: 2; grid-column: 1 / -1; }
-    .lr-barge { --lr-deck-rows: 4; --lr-barge-width: 100%; }
-    .lr-stage-centre > .lr-panel { width: 100%; margin: 0; }
-    .lr-console { padding: 16px; }
-    .lr-hud .lr-volume { width: 104px; }
+    .listening-room, .listening-room.lr-in-game { padding: 0 16px; }
+    .lr-wordmark { font-size: 22px; }
+    .lr-in-game .lr-nav { left: 16px; }
+    .lr-in-game .lr-main { padding: 72px 0 5vh; }
+    .lr-side { gap: 10px; padding: 12px; }
+    .lr-side-name { font-size: 12px; }
+    .lr-side-score { font-size: 16px; }
+    .lr-side-bar { height: 16px; }
+    .lr-clock { min-width: 84px; padding: 16px 8px 12px; }
+    .lr-clock b { font-size: 28px; }
+    .lr-console { padding: 18px; }
 }
 @media (max-width: 520px) {
-    .lr-guess { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .lr-versus { font-size: 24px; }
+    .lr-corner { gap: 16px; }
+    .lr-corner .lr-primary { padding: 20px 14px; }
+    .lr-corner .lr-mode { width: 116px; }
+    .lr-volume { width: 112px; }
+    /* Name over score, both against the outer edge. */
+    .lr-side, .lr-clock + .lr-side { grid-template-columns: minmax(0, 1fr); }
+    .lr-side .lr-side-score { justify-self: start; }
+    .lr-clock + .lr-side :is(.lr-side-name, .lr-side-score) { order: 0; justify-self: end; }
+    .lr-clock { align-self: stretch; align-content: center; }
+    .lr-clock b { font-size: 24px; }
+    .lr-guess { grid-template-columns: minmax(0, 1fr) auto; }
+    .lr-guess :is(.lr-primary, .lr-secondary) { padding-inline: 14px; font-size: 14px; }
     .lr-song-search { grid-column: 1 / -1; }
-    .lr-editor-body { grid-template-columns: minmax(0, 1fr); }
-    .lr-editor-preview { padding: 16px; gap: 12px; }
-    .lr-editor-preview .lr-avatar { width: 128px; }
-    .lr-editor-options { height: min(440px, calc(100dvh - 280px)); }
-    .lr-editor-tabs button { padding: 8px 5px; }
+    .lr-song-input { height: 52px; }
+    .lr-overlay b { font-size: 16px; }
+}
+@media (max-width: 360px) {
+    .lr-versus { font-size: 20px; }
+    /* The buttons stack here, so the mode menu and rules open above and below both of them. */
+    .lr-corner { position: relative; flex-wrap: wrap; margin-top: 32px; }
+    .lr-corner .lr-mode { position: static; }
+    .lr-mode-rules { width: 100%; }
+    .lr-in-game .lr-wordmark { font-size: 12px; }
+    .lr-volume { width: 92px; }
+    .lr-guess :is(.lr-primary, .lr-secondary) { padding-inline: 10px; font-size: 12px; }
+    .lr-overlay b { font-size: 14px; }
 }

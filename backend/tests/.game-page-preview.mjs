@@ -12,9 +12,8 @@ io.on('connection', socket => {
     const id = randomUUID();
     players.set(id, socket);
     games.registerHandlers(socket, id);
-    socket.on('joinQueue', async data => {
+    socket.on('joinQueue', async () => {
         if (matches.has(id)) return;
-        socket.data.avatar = data?.avatar;
         waiting.add(id);
         socket.emit('queueJoined', { message: 'Queued' });
         if (waiting.size < 2) return;
@@ -26,9 +25,7 @@ io.on('connection', socket => {
             await players.get(player).join(match.roomId);
         }
         games.startMatch(match, 3000);
-        for (const [player, opponent] of [playerIDs, [...playerIDs].reverse()]) {
-            players.get(player).emit('matchFound', { ...match, opponentAvatar: players.get(opponent).data.avatar });
-        }
+        for (const player of playerIDs) players.get(player).emit('matchFound', match);
     });
     socket.on('disconnect', () => {
         waiting.delete(id);
